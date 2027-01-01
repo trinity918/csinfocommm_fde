@@ -1,0 +1,482 @@
+.workspace {
+  max-width: 1550px;
+  padding-inline: clamp(16px, 3.5vw, 54px);
+  padding-bottom: 30px;
+}
+.workspace h1,
+.workspace p {
+  overflow-wrap: anywhere;
+}
+.case-header {
+  margin: 14px 0 22px;
+}
+.case-header h1 {
+  font-size: 28px;
+}
+.case-header p {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.case-header p strong {
+  color: #1b2a28;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(460px, 1fr) minmax(0, 1.14fr);
+  gap: 20px;
+  align-items: start;
+}
+.review,
+.evidence {
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  min-width: 0;
+  overflow: hidden;
+  background: white;
+  border-radius: 13px;
+}
+.verdict {
+  background: #f9fbfa;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.verdict > .inline,
+.verdict div .inline {
+  flex-wrap: wrap;
+}
+.verdict p {
+  margin-top: 4px;
+}
+.check-count {
+  font-size: 11px;
+  display: grid;
+  gap: 1px;
+  color: var(--muted);
+  white-space: nowrap;
+  justify-items: end;
+}
+.check-count:hover {
+  color: var(--action);
+}
+.check-count strong {
+  font-size: 17px;
+  color: var(--green);
+}
+.review .tabs {
+  padding: 0 22px;
+  overflow-x: auto;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  gap: 20px;
+}
+.review .tabs button {
+  min-height: 50px;
+}
+.review-content {
+  padding: 20px 22px 16px;
+}
+.section-heading {
+  margin-bottom: 13px;
+}
+.section-heading select {
+  max-width: 140px;
+  font-size: 13px;
+  padding: 6px;
+}
+.section-heading h3 {
+  margin-bottom: 2px;
+}
+.scan,
+.attention {
+  display: flex;
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--warm);
+  color: var(--amber);
+  font-size: 13px;
+  border-radius: 8px;
+  margin-bottom: 17px;
+}
+.scan {
+  border: 1px solid #e7ba75;
+  font-weight: 600;
+}
+.attention {
+  flex-direction: column;
+  gap: 6px;
+}
+.attention button {
+  text-align: left;
+  justify-content: start;
+  font-size: 12px;
+}
+.attention button:hover {
+  text-decoration: underline;
+}
+details {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+  padding: 13px 0;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:hover {
+  color: var(--action);
+}
+summary > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+details[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.fact summary > strong {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 630;
+}
+.fact summary > svg:last-child {
+  margin-left: 0;
+}
+.detail {
+  padding: 0 0 12px;
+  font-size: 13px;
+}
+.detail .pair {
+  margin: 0 0 10px;
+}
+.detail .pair p {
+  font-weight: 580;
+  color: #1b2a28;
+}
+.detail .tiny {
+  margin-top: 4px;
+}
+.meta {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+.finding summary div {
+  display: grid;
+  gap: 2px;
+}
+.finding summary strong {
+  font-weight: 600;
+}
+.finding summary small {
+  font-size: 11px;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 590;
+  text-transform: capitalize;
+  width: 85px;
+  flex: none;
+}
+.status.pass {
+  color: var(--action);
+}
+.status.fail {
+  color: var(--alert);
+}
+.status.unknown {
+  color: var(--amber);
+}
+.transaction {
+  display: flex;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  align-items: center;
+}
+.transaction > button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: space-between;
+  padding: 13px 0;
+  font-size: 13px;
+}
+.transaction > button:first-child:hover {
+  color: var(--action);
+}
+.transaction strong {
+  font-weight: 600;
+}
+.transaction small {
+  display: block;
+  margin-top: 4px;
+}
+.transaction span {
+  overflow-wrap: anywhere;
+}
+.transaction button > strong {
+  white-space: nowrap;
+}
+.draft p,
+.history p {
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-line;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.draft p {
+  font-size: 14px;
+  color: inherit;
+  margin: 18px 0;
+}
+.draft ul {
+  padding-inline-start: 19px;
+  font-size: 13px;
+}
+.history + .history {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.history details {
+  border-top: none;
+}
+.history summary {
+  color: var(--action);
+  font-weight: 570;
+}
+.changes,
+.quote {
+  border-radius: 8px;
+  padding: 13px 15px;
+  background: var(--light);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.changes > div + div {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 9px;
+}
+.changes p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.changes .spread {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quote p {
+  margin-top: 6px;
+}
+.evidence {
+  position: sticky;
+  top: 14px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 28px);
+  scroll-margin-top: 10px;
+}
+@media (min-width: 901px) {
+  .evidence:has(.excerpt) {
+    max-height: max(495px, calc(100dvh - 220px));
+  }
+}
+.filename,
+.controls,
+.excerpt {
+  padding: 10px 17px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.filename {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.filename select {
+  border: none;
+  box-shadow: none;
+  padding-left: 0;
+  color: var(--green);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.filename .link {
+  font-size: 12px;
+}
+.controls {
+  padding-block: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.controls .inline,
+.excerpt .inline {
+  gap: 4px;
+  white-space: nowrap;
+}
+.document {
+  height: clamp(305px, 64dvh, 920px);
+  overflow: auto;
+  padding: 14px;
+  background: #e7ebe9;
+  position: relative;
+  overscroll-behavior-x: contain;
+}
+.paper {
+  position: relative;
+  margin: auto;
+  box-shadow: 0 2px 5px #1930271e;
+}
+.paper canvas {
+  display: block;
+  width: 100%;
+  background: white;
+}
+.highlight {
+  position: absolute;
+  background: #fadd6370;
+  outline: 2px solid #db9826;
+  outline-offset: 2px;
+  border-radius: 1px;
+  mix-blend-mode: multiply;
+}
+.excerpt {
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+  font-size: 12px;
+}
+.excerpt p {
+  font-size: 13px;
+  margin-top: 4px;
+  max-height: 85px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.mobile,
+.print-policy {
+  display: none;
+}
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .evidence {
+    position: relative;
+    top: 0;
+  }
+  .mobile {
+    display: flex;
+  }
+  .case-header > .spread {
+    align-items: start;
+    flex-direction: column;
+  }
+  .review .tabs {
+    gap: 16px;
+  }
+  .review .tabs button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .verdict,
+  .review-content {
+    padding: 15px;
+  }
+  .review .tabs {
+    padding-inline: 14px;
+  }
+  .verdict {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .check-count {
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .check-count strong {
+    font-size: 12px;
+  }
+  .review .tabs {
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+  .review .tabs button {
+    min-height: 38px;
+  }
+  .verdict div .inline {
+    font-size: 13px;
+  }
+  .case-header h1 {
+    font-size: 23px;
+  }
+  .case-header .actions,
+  .draft .inline {
+    flex-wrap: wrap;
+  }
+  .section-heading.spread {
+    flex-wrap: wrap;
+  }
+  .document {
+    padding: 8px;
+  }
+  .filename {
+    padding: 8px 10px;
+  }
+  .filename select {
+    font-size: 12px;
+  }
+}
+@media print {
+  body,
+  :root {
+    background: white;
+    color: black;
+  }
+  .top,
+  .case-header a,
+  .case-header .actions,
+  .evidence,
+  .review .tabs,
+  .verdict,
+  .draft .inline,
+  dialog {
+    display: none;
+  }
+  .workspace,
+  .review,
+  .split,
+  .review-content {
+    display: block;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .case-header > .spread,
+  .print-policy {
+    display: block;
+  }
+  .draft p,
+  .draft ul {
+    color: black;
+    font-size: 11pt;
+  }
+  .draft li {
+    break-inside: avoid;
+  }
+}
