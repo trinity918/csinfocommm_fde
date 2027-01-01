@@ -237,6 +237,10 @@ class Truncated(ValueError):
 def schema(payload):
     """Exact response shape: every ID once, closed labels, candidate IDs or null."""
     def closed(properties):
+        if not properties:
+            # A case with no readable rows (or slips) has an empty section.
+            # Strict mode rejects "required" with empty "properties".
+            return {"type": "object", "additionalProperties": False}
         return {
             "type": "object",
             "properties": properties,
@@ -421,14 +425,18 @@ class Router:
                             output_tokens=0,
                         )
                 strict = True
+                schema_retry = False
                 for attempt in range(2):
                     remaining = deadline - time.monotonic()
                     if remaining < 3:
                         failures.append(p.name + " skipped: time budget spent")
                         break
-                    if not self.allow(p):
+                    # A schema rejection (HTTP 400) produced no output, so its one
+                    # JSON-mode retry does not count against the call guard.
+                    if not schema_retry and not self.allow(p):
                         failures.append(p.name + " quota guard")
                         break
+                    schema_retry = False
                     try:
                         raw, used_in, used_out = request(
                             client, p, payload, images,
@@ -462,6 +470,7 @@ class Router:
                             # A provider that rejects the schema option still gets
                             # one JSON-mode attempt. decode() remains the authority.
                             strict = False
+                            schema_retry = True
                             continue
                         if status < 500:
                             break
