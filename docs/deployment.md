@@ -8,7 +8,11 @@ Use this repository as the Docker build source and choose a free web service. Us
 
 Health reports provider configuration and SQLite availability. Docker marks the service healthy once SQLite responds and at least one provider is configured. Create a digital sample to verify Groq and C12 to verify Gemini's image route. The UI exposes the actual model used on the assessment. Unavailable providers return a visible error when both routes fail.
 
-If the public URL returns 502, inspect the response headers, deployment events, and runtime logs. A 502 with `x-render-routing: no-deploy` means the request is failing before it reaches CreditLens. If the Render dashboard lists a live deploy while the response persists, deploy the current GitHub commit again and verify public health, login, and both inference routes. Free instances can take time to wake. Keep the local Compose startup available for review.
+### Slow first load or a 502
+
+Free Render instances sleep after a period without traffic. The first request after that wakes the container, which can take up to about a minute. During that time the browser may wait, show a Render loading page, or return a 502. That is a cold start, not a broken deployment. Wait 30–60 seconds and reload. Opening `/api/health` first is a quick way to wake the service; it needs no password and returns `{"status":"ok", ...}` once the app is up. In one check the first health request after sleep took about 12 seconds.
+
+Do not redeploy to fix a cold start. A redeploy rebuilds the image and takes longer than waking the service. It also clears stored cases, as any restart does. Look at the Render runtime logs only if the service still fails after several minutes of retrying. For review, the local Compose startup is always available as an alternative.
 
 To run the browser tests against the hosted service, set `CREDITLENS_URL` to the public URL and `CREDITLENS_REVIEW_PASSWORD` to the login password in the test process. Tests create synthetic applications and consume free-tier inference quota.
 
