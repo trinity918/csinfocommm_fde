@@ -1,7 +1,7 @@
 {
   "provider": "gemini",
   "model": "gemini-3.1-flash-lite",
-  "dataset": "C:\\Users\\Shreesh\\AppData\\Local\\Temp\\claude\\53dfc6eb902d4ef0\\2d730a7c-5039-4623-8135-583605836e41\\scratchpad\\holdout2\\set",
+  "dataset": "data/holdout2",
   "split": "all",
   "started_utc": "2027-01-01T20:22:42+00:00",
   "git_commit": "f4d7f5726175212303ef80df7ee3b6a13bc61b4f",

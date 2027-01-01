@@ -1,7 +1,7 @@
 {
   "provider": "groq",
   "model": "openai/gpt-oss-20b",
-  "dataset": "C:\\Users\\Shreesh\\AppData\\Local\\Temp\\claude\\53dfc6eb902d4ef0\\2d730a7c-5039-4623-8135-583605836e41\\scratchpad\\retry-set",
+  "dataset": "data/holdout (subset: H17, H18)",
   "split": "all",
   "started_utc": "2027-01-01T20:27:58+00:00",
   "git_commit": "f4d7f5726175212303ef80df7ee3b6a13bc61b4f",

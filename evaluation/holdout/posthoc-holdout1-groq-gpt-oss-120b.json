@@ -1,7 +1,7 @@
 {
   "provider": "groq",
   "model": "openai/gpt-oss-120b",
-  "dataset": "data\\holdout",
+  "dataset": "data/holdout",
   "split": "all",
   "started_utc": "2027-01-01T20:39:56+00:00",
   "git_commit": "130251c205e2412c369c07aeed0e1961c4e7197c",
