@@ -249,7 +249,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                     Review scanned amounts ({pending.size})
                   </button>
                 )}
-                <Checklist items={items} focus={focus} correct={correct} />
+                <Checklist items={items} focus={focus} correct={correct} exceptions={!!exceptions.length} />
                 {!!exceptions.length && (
                   <section className="attention">
                     <h3>Policy exceptions</h3>
@@ -448,7 +448,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                 .reverse()}
             {tab === 'Draft' && (
               <Draft item={item} version={version} spans={spans} saved={update}>
-                <Checklist items={items} focus={focus} correct={correct} compact />
+                <Checklist items={items} focus={focus} correct={correct} compact exceptions={!!exceptions.length} />
                 <CounterOfferCard
                   offer={result.counter_offer}
                   passes={result.rules.some((r) => r.id === 'POL-002' && r.status === 'pass')}

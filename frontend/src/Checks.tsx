@@ -40,13 +40,19 @@ type Props = {
   focus: (title: string, ids: string[]) => void
   correct: (id: string) => void
   compact?: boolean
+  // True when any policy rule failed or could not be assessed.
+  exceptions?: boolean
 }
-export function Checklist({ items, focus, correct, compact = false }: Props) {
+export function Checklist({ items, focus, correct, compact = false, exceptions = false }: Props) {
   if (!items.length)
     return (
       <section className="checklist done" aria-label="Before you decide">
         <CircleCheck size={16} />
-        <span>No open items. The officer still makes the final decision.</span>
+        <span>
+          {exceptions
+            ? 'No evidence items to verify. Review the policy exceptions below.'
+            : 'No open items. The officer still makes the final decision.'}
+        </span>
       </section>
     )
   return (
