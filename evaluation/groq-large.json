@@ -1,0 +1,202 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "split": "test",
+  "started_utc": "2027-01-01T08:15:15+00:00",
+  "truth_sha256": "5a2df205794fbd4b4939f36ddcf71eb8dc8c5a48a26b65662efd5320b1f4ff16",
+  "mode": "Text only, no cache or provider fallback. Token counts cover successful responses only.",
+  "estimated_free_tier_cost_inr": 0,
+  "scoring": "All assigned cases count. Missing predictions score zero. Row and field errors are [expected, observed], rows start at 1.",
+  "completed": 6,
+  "failures": 0,
+  "decisions": {
+    "correct": 6,
+    "total": 6,
+    "accuracy": 1.0
+  },
+  "facts": {
+    "correct": 36,
+    "total": 36,
+    "accuracy": 1.0
+  },
+  "by_field": {
+    "income": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "existing_emi": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "average_balance": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "bounces": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "proposed_emi": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "foir": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    }
+  },
+  "net_evidence": {
+    "correct": 18,
+    "total": 18,
+    "accuracy": 1.0
+  },
+  "transaction_labels": {
+    "correct": 87,
+    "total": 87,
+    "accuracy": 1.0
+  },
+  "macro_f1_supported_classes": 1.0,
+  "by_class": {
+    "bonus": {
+      "support": 1,
+      "predicted": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "bounce": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "emi": {
+      "support": 17,
+      "predicted": 17,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "other": {
+      "support": 28,
+      "predicted": 28,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "refund": {
+      "support": 1,
+      "predicted": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "salary": {
+      "support": 17,
+      "predicted": 17,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "subscription": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "transfer": {
+      "support": 17,
+      "predicted": 17,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "median_inference_ms": 1219.0,
+  "input_tokens": 3299,
+  "output_tokens": 1743,
+  "cases": {
+    "C07": {
+      "decision": "Reject",
+      "latency_ms": 1359,
+      "input_tokens": 596,
+      "output_tokens": 365,
+      "attempt_errors": [],
+      "issues": [],
+      "elapsed_ms": 1405,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "C08": {
+      "decision": "Refer",
+      "latency_ms": 1219,
+      "input_tokens": 489,
+      "output_tokens": 268,
+      "attempt_errors": [],
+      "issues": [
+        "Statements do not cover the 90 days from 2026-07-03 through 2026-09-30."
+      ],
+      "elapsed_ms": 1276,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "C09": {
+      "decision": "Refer",
+      "latency_ms": 1219,
+      "input_tokens": 570,
+      "output_tokens": 296,
+      "attempt_errors": [],
+      "issues": [
+        "Running balance on 2026-08-05 does not reconcile. Expected ₹57,400.00."
+      ],
+      "elapsed_ms": 1256,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "C10": {
+      "decision": "Refer",
+      "latency_ms": 829,
+      "input_tokens": 479,
+      "output_tokens": 188,
+      "attempt_errors": [],
+      "issues": [],
+      "elapsed_ms": 857,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "C11": {
+      "decision": "Approve",
+      "latency_ms": 1250,
+      "input_tokens": 601,
+      "output_tokens": 356,
+      "attempt_errors": [],
+      "issues": [],
+      "elapsed_ms": 1298,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "C12": {
+      "decision": "Refer",
+      "latency_ms": 891,
+      "input_tokens": 564,
+      "output_tokens": 270,
+      "attempt_errors": [],
+      "issues": [
+        "Verify scanned gross for 2026-09 against the page.",
+        "Verify scanned deductions for 2026-09 against the page.",
+        "Verify scanned net for 2026-09 against the page."
+      ],
+      "elapsed_ms": 2406,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    }
+  }
+}
