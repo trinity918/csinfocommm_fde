@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowUp, Check, ChevronLeft, ChevronRight, FileText, Minus, Plus, Save, ScanLine, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, Check, CheckCheck, ChevronLeft, ChevronRight, FileText, Minus, PencilLine, Plus, ScanLine } from 'lucide-react'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { type Case, type Span, latest, money, post, prettyMonth } from './api'
+import type { Case, Span } from './api'
+import { Audit, PAY, ReviewForm, SlipCheck, correctionsFor, slipOf, type Mode } from './ScanReview'
 import { Loading, Alert } from './shared'
 
 GlobalWorkerOptions.workerSrc = worker
@@ -10,7 +11,19 @@ type Selection = { title: string; spans: Span[]; index: number }
 export type EvidenceSelection = Selection
 export type FocusSources = (title: string, ids: string[]) => void
 
-function Page({ pdf, num, focus, zoom }: { pdf: PDFDocumentProxy; num: number; focus?: Span; zoom: number }) {
+function Page({
+  pdf,
+  num,
+  focus,
+  zoom,
+  compact,
+}: {
+  pdf: PDFDocumentProxy
+  num: number
+  focus?: Span
+  zoom: number
+  compact: boolean
+}) {
   const [error, setError] = useState(false)
   const [ready, setReady] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -45,7 +58,8 @@ function Page({ pdf, num, focus, zoom }: { pdf: PDFDocumentProxy; num: number; f
     const region = mark.current.closest('.document')!
     region.scrollTop = mark.current.offsetTop - region.clientHeight / 2
     region.scrollLeft = mark.current.offsetLeft - 18
-  }, [ready, focus, zoom])
+    // Re-centre when the viewer shrinks for an open review form.
+  }, [ready, focus, zoom, compact])
   if (error) return <Alert>Page rendering failed. Check the original PDF before confirming any amount.</Alert>
   const [x, y, x2, y2] = focus?.bbox ?? [0, 0, 0, 0]
   return (
@@ -70,7 +84,19 @@ function Page({ pdf, num, focus, zoom }: { pdf: PDFDocumentProxy; num: number; f
   )
 }
 
-function Document({ url, page, focus, zoom }: { url: string; page: number; focus?: Span; zoom: number }) {
+function Document({
+  url,
+  page,
+  focus,
+  zoom,
+  compact,
+}: {
+  url: string
+  page: number
+  focus?: Span
+  zoom: number
+  compact: boolean
+}) {
   const [pdf, setPdf] = useState<PDFDocumentProxy>()
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -98,100 +124,13 @@ function Document({ url, page, focus, zoom }: { url: string; page: number; focus
           </a>
         </Alert>
       ) : pdf ? (
-        <Page pdf={pdf} num={page} focus={focus} zoom={zoom} />
+        <Page pdf={pdf} num={page} focus={focus} zoom={zoom} compact={compact} />
       ) : (
         <Loading>Opening document…</Loading>
       )}
     </div>
   )
 }
-// Payslip arithmetic shown beside a scanned pay field: gross less deductions
-// should equal net. Integer paise avoid floating-point rounding.
-function SlipCheck({ item, span }: { item: Case; span: Span }) {
-  const record = item.documents
-    .flatMap((d) => d.records)
-    .find((r) => r.kind === 'slip' && Object.values(r.sources).includes(span.id))
-  if (!record || record.gross == null || record.deductions == null || record.net == null) return null
-  const p = (n: number) => Math.round(n * 100)
-  const ok = p(record.gross) - p(record.deductions) === p(record.net)
-  return (
-    <p className={'slip-check ' + (ok ? 'ok' : 'bad')}>
-      {ok ? <Check size={14} /> : <X size={14} />}
-      {prettyMonth(record.month)} slip as read: gross {money(record.gross)} − deductions {money(record.deductions)}{' '}
-      {ok ? '=' : '≠'} net {money(record.net)}
-    </p>
-  )
-}
-
-function VerifyForm({
-  item,
-  span,
-  cancel,
-  saved,
-}: {
-  item: Case
-  span: Span
-  cancel: () => void
-  saved: (c: Case) => void
-}) {
-  const [confirmed, setConfirmed] = useState(false)
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (!confirmed || reason.trim().length < 5 || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      saved(
-        await post<Case>('/cases/' + item.id + '/corrections', {
-          version: latest(item).number,
-          row_id: span.id,
-          label: 'verified',
-          reason: reason.trim(),
-        }),
-      )
-    } catch (e) {
-      setError((e as Error).message)
-      setBusy(false)
-    }
-  }
-  return (
-    <form className="verify-form" onSubmit={submit} aria-label="Verify scanned amount">
-      <fieldset disabled={busy}>
-        <label className="consent">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} required />
-          I compared the highlighted amount on the scan with the text above and confirm that they match.
-        </label>
-        <label>
-          Review reason
-          <textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            required
-            maxLength={500}
-            minLength={5}
-            rows={2}
-            placeholder="For example: matches the September payroll scan"
-          />
-        </label>
-        <p className="tiny">Saving creates a new version and recalculates the draft.</p>
-      </fieldset>
-      {error && <Alert>{error}</Alert>}
-      <div className="inline">
-        <button type="button" className="secondary" onClick={cancel} disabled={busy}>
-          Cancel
-        </button>
-        <button className="primary" type="submit" disabled={busy || !confirmed || reason.trim().length < 5}>
-          <Save size={16} />
-          {busy ? 'Saving…' : 'Save and recalculate'}
-        </button>
-      </div>
-    </form>
-  )
-}
-
 type Props = {
   item: Case
   selection: Selection | null
@@ -202,9 +141,13 @@ type Props = {
 export default function Evidence({ item, selection, select, saved, pending }: Props) {
   const [browse, setBrowse] = useState({ doc: item.documents[0].doc_id, page: 1 })
   const [zoom, setZoom] = useState(100)
-  const [verifying, setVerifying] = useState<string>()
+  const [mode, setMode] = useState<Mode>()
   const active = selection?.spans[selection.index]
-  useEffect(() => setVerifying(undefined), [active?.id, item])
+  const slip = active ? slipOf(item, active) : undefined
+  const slipPending = slip
+    ? PAY.map((f) => slip.sources[f]).filter((id): id is string => !!id && pending.has(id))
+    : []
+  useEffect(() => setMode(undefined), [active?.id, item])
   const doc = item.documents.find((d) => d.doc_id === (active?.doc_id ?? browse.doc))!
   const page = active?.page ?? browse.page
   const url = '/api/cases/' + item.id + '/documents/' + encodeURIComponent(doc.doc_id)
@@ -280,7 +223,7 @@ export default function Evidence({ item, selection, select, saved, pending }: Pr
           </button>
         </div>
       </div>
-      <Document key={url} url={url} page={page} focus={active} zoom={zoom} />
+      <Document key={url} url={url} page={page} focus={active} zoom={zoom} compact={!!mode} />
       {selection && active && (
         <div className="excerpt" aria-live="polite">
           <div className="spread">
@@ -312,25 +255,41 @@ export default function Evidence({ item, selection, select, saved, pending }: Pr
             <>
               <div className="spread">
                 <small>Scanned text · {Math.round(active.confidence * 100)}% OCR confidence</small>
-                {pending.has(active.id) && verifying !== active.id && (
-                  <button className="link" onClick={() => setVerifying(active.id)}>
-                    <ScanLine size={15} />
-                    Verify amount
-                  </button>
-                )}
-                {!pending.has(active.id) && (
+                {pending.has(active.id) ? (
+                  !mode && (
+                    <button className="link" onClick={() => setMode({ kind: 'verify', ids: [active.id] })}>
+                      <ScanLine size={15} />
+                      Verify amount
+                    </button>
+                  )
+                ) : (
                   <small className="verified">
-                    <Check size={13} /> Verified by reviewer
+                    <Check size={13} /> {correctionsFor(item, active.id).length ? 'Corrected' : 'Verified'} by reviewer
                   </small>
                 )}
               </div>
               <SlipCheck item={item} span={active} />
-              {verifying === active.id && (
-                <VerifyForm
-                  key={active.id}
+              <Audit item={item} id={active.id} />
+              {!mode && (
+                <div className="inline scan-actions">
+                  {slipPending.length > 1 && (
+                    <button className="link" onClick={() => setMode({ kind: 'verify', ids: slipPending })}>
+                      <CheckCheck size={15} />
+                      Verify all {slipPending.length} fields on this slip
+                    </button>
+                  )}
+                  <button className="link" onClick={() => setMode({ kind: 'correct', id: active.id })}>
+                    <PencilLine size={15} />
+                    Correct amount
+                  </button>
+                </div>
+              )}
+              {mode && (
+                <ReviewForm
+                  key={JSON.stringify(mode)}
                   item={item}
-                  span={active}
-                  cancel={() => setVerifying(undefined)}
+                  mode={mode}
+                  cancel={() => setMode(undefined)}
                   saved={saved}
                 />
               )}

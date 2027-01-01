@@ -17,6 +17,7 @@ export type Doc = {
   spans: Span[]
   verified?: string[]
   warnings: string[]
+  corrections?: ScanCorrection[]
   records: {
     kind: 'statement' | 'slip'
     month: string
@@ -30,6 +31,16 @@ export type Doc = {
     rows?: Row[]
     sources: Record<string, string>
   }[]
+}
+// Officer-entered replacement for a misread scanned amount. Original is kept.
+export type ScanCorrection = {
+  source: string
+  field: string
+  original: number
+  value: number
+  reason: string
+  revision: number
+  created_at: string
 }
 export type Fact = { value: number | null; unit: 'INR' | '%' | 'count'; formula: string; sources: string[] }
 export type Rule = {
@@ -64,7 +75,14 @@ export type CounterOffer = {
   formula: string
   sources: string[]
 }
-export type Correction = { row_id: string; label: string; reason: string }
+export type Correction = {
+  row_id?: string
+  row_ids?: string[]
+  label: string
+  reason: string
+  value?: number
+  field?: 'amount' | 'balance'
+}
 export type Version = {
   number: number
   created_at: string
@@ -111,7 +129,7 @@ export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> &
   // Optional until the backend queue projection provides it.
   open_items?: number
 }
-export type Health = { status: string; providers: string[] }
+export type Health = { status: string; providers: string[]; version?: string }
 
 async function request(path: string, init?: RequestInit) {
   let response: Response
@@ -123,8 +141,14 @@ async function request(path: string, init?: RequestInit) {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const detail = body?.detail
+    // Validation errors arrive as a list of {loc, msg, type}; business rules as a string.
     if (Array.isArray(detail))
-      throw new Error(detail.map((d) => [d.loc?.at(-1), d.msg].join(' — ')).join('. '))
+      throw new Error(
+        detail
+          .map((d: { msg?: string }) => String(d?.msg ?? '').replace(/^Value error, /, ''))
+          .filter(Boolean)
+          .join(' ') || 'The request was not accepted. Check the values and try again.',
+      )
     throw new Error(
       typeof detail === 'string' ? detail : 'Request failed (' + response.status + '). Try again.',
     )

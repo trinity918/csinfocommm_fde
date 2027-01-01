@@ -83,7 +83,14 @@ function App() {
               Synthetic data only
             </span>
             {!!health && (
-              <span className={'provider' + (health.providers.length ? '' : ' offline')}>
+              <span
+                className={'provider' + (health.providers.length ? '' : ' offline')}
+                title={
+                  'Inference: ' +
+                  (health.providers.join(', ') || 'none configured') +
+                  (health.version ? ' · Build ' + health.version.slice(0, 7) : '')
+                }
+              >
                 {health.providers.join(' · ') || 'No AI provider'}
               </span>
             )}

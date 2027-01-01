@@ -2,22 +2,6 @@ import { useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, FileText, Plus, Search } from 'lucide-react'
 import { type CasePreview, type Sample, money, plural, prettyDate } from './api'
 
-// What each bundled synthetic case exercises (data/README.md). The API's
-// `scenario` field takes precedence when present.
-const SCENARIOS: Record<string, string> = {
-  C01: 'Consistent account · clean approval',
-  C02: 'Existing debt pushes FOIR above 50%',
-  C03: 'Payslip net pay exceeds bank credits',
-  C04: 'Monthly savings sweep beside a real EMI',
-  C05: 'Zero interest, FOIR exactly 50%',
-  C06: 'Income below the threshold',
-  C07: 'Two returned payments and a one-time bonus',
-  C08: 'August statement missing',
-  C09: 'One printed balance inflated by ₹500',
-  C10: 'Pay swept out right after the loan debit',
-  C11: 'One returned payment, recurring subscription',
-  C12: 'Image-only payslip with Hindi labels',
-}
 import { Decision, Tabs, panelProps } from './shared'
 
 type Sort = 'name' | 'amount' | 'tenor' | 'date'
@@ -32,7 +16,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
   const showOpen = !showSamples && cases.some((c) => c.open_items !== undefined)
   const filtered = list.filter(
     (item) =>
-      (item.id + ' ' + item.name + ' ' + ('files' in item ? (item.scenario ?? SCENARIOS[item.id] ?? '') : ''))
+      (item.id + ' ' + item.name + ' ' + ('files' in item ? (item.scenario ?? '') : ''))
         .toLowerCase()
         .includes(query.toLowerCase().trim()) &&
       (showSamples || !filter || ('decision' in item && item.decision === filter)),
@@ -153,8 +137,8 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                       <strong>{item.name}</strong>
                       <small title={item.id}>
                         {isCase ? '#' + item.id.slice(0, 8) : item.id}
-                        {!isCase && (item.scenario ?? SCENARIOS[item.id]) && (
-                          <span className="scenario"> · {item.scenario ?? SCENARIOS[item.id]}</span>
+                        {!isCase && item.scenario && (
+                          <span className="scenario"> · {item.scenario}</span>
                         )}
                       </small>
                     </td>

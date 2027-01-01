@@ -14,7 +14,7 @@ Free Render instances sleep after a period without traffic. The first request af
 
 Do not redeploy to fix a cold start. A redeploy rebuilds the image and takes longer than waking the service. It also clears stored cases, as any restart does. Look at the Render runtime logs only if the service still fails after several minutes of retrying. For review, the local Compose startup is always available as an alternative.
 
-To run the browser tests against the hosted service, set `CREDITLENS_URL` to the public URL and `CREDITLENS_REVIEW_PASSWORD` to the login password in the test process. Tests create synthetic applications and consume free-tier inference quota.
+The browser suite creates more than eight cases a minute. The default limit is eight uploads per minute per process, so start a local test server with a higher limit and fresh storage, for example `UPLOAD_LIMIT_PER_MINUTE=100 STORAGE_DIR=/tmp/creditlens-e2e uvicorn backend.main:create_app --factory --port 8000`. Then run `npm run test:e2e` from `frontend/`, with `CREDITLENS_URL` set if you used a different port. To run the browser tests against the hosted service, set `CREDITLENS_URL` to the public URL and `CREDITLENS_REVIEW_PASSWORD` to the login password in the test process. Tests create synthetic applications and consume free-tier inference quota.
 
 ## Local and hosted limits
 

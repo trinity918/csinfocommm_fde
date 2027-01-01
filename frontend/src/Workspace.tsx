@@ -12,11 +12,13 @@ import {
 } from 'lucide-react'
 import {
   type Case,
+  type Correction,
   type Span,
   type Rule,
   fieldName,
   latest,
   money,
+  plural,
   prettyDate,
   prettyTime,
   readable,
@@ -41,6 +43,24 @@ import {
   rowFlags,
 } from './review'
 import './workspace.css'
+
+const targets = (c: Correction) => c.row_ids ?? (c.row_id ? [c.row_id] : [])
+
+// One line per revision describing what the reviewer changed.
+function changeSummary(item: Case, revision: number, c: Correction, before: Record<string, string>) {
+  const ids = targets(c)
+  if (c.label === 'verified')
+    return ids.length > 1 ? plural(ids.length, 'scanned amount') + ' verified' : 'Scanned amount verified'
+  if (c.label === 'corrected') {
+    const entry = item.documents
+      .flatMap((d) => d.corrections ?? [])
+      .find((x) => x.revision === revision && x.source === ids[0])
+    return entry
+      ? 'Scanned ' + entry.field + ' corrected: ' + money(entry.original) + ' → ' + money(entry.value)
+      : 'Scanned amount corrected'
+  }
+  return (before[ids[0]] ?? 'uncertain') + ' → ' + c.label
+}
 
 const statusLabel = { pass: 'Pass', fail: 'Fail', unknown: 'Needs evidence' } as const
 
@@ -145,8 +165,10 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
   const labels = Array.from(new Set(rows.map((row) => version.labels[row.id] ?? 'uncertain')))
   function setTab(next: Tab, entry = version) {
     if (next === 'History' && entry.correction) {
-      const source = spans.get(entry.correction.row_id)
-      select(source ? { title: 'Version ' + entry.number, spans: [source], index: 0 } : null)
+      const sources = targets(entry.correction)
+        .map((id) => spans.get(id))
+        .filter((s): s is Span => !!s)
+      select(sources.length ? { title: 'Version ' + entry.number, spans: sources, index: 0 } : null)
     } else if (next !== tab) select(null)
     changeTab(next)
   }
@@ -395,16 +417,11 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                       {c && previous ? (
                         <>
                           <p>
-                            <strong>
-                              {c.label === 'verified'
-                                ? 'Scanned amount verified'
-                                : (previous.labels[c.row_id] ?? 'uncertain') + ' → ' + c.label}
-                            </strong>{' '}
-                            · {c.reason}
+                            <strong>{changeSummary(item, entry.number, c, previous.labels)}</strong> · {c.reason}
                           </p>
                           <button
                             className="link"
-                            onClick={() => focus('Version ' + entry.number, [c.row_id])}
+                            onClick={() => focus('Version ' + entry.number, targets(c))}
                           >
                             <FileSearch size={15} />
                             View evidence
