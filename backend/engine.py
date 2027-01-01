@@ -515,11 +515,10 @@ def _statement(record, start, end, labels, evidence, *, core, since):
 
 def _collect(documents, periods, labels, name, since, as_of):
     evidence = Evidence()
-    # Supplemental statements cover the return window without extending the
-    # three-month income or daily-balance sample.
     allowed = periods.copy()
-    # The current month may supply the days before the application date, and
-    # the application date itself when a statement covers it.
+    # A current-month statement may supply the return-window days before the
+    # application date (and the date itself). It never extends the three-month
+    # income, EMI or daily-balance sample.
     current = as_of.isoformat()[:7]
     allowed[current] = (as_of.replace(day=1), as_of)
     records = _index_documents(documents, allowed, evidence, name)
