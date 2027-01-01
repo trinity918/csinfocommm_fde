@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import statistics
+import subprocess
 import time
 from collections import Counter
 from datetime import UTC, datetime
@@ -19,6 +20,31 @@ from backend.inference import Provider, Router, Unavailable, configured
 from backend.pipeline import analyze, read_files
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def git_state(root=None):
+    """Commit and whether scoring-relevant code differs from it. Never raises."""
+    root = root or ROOT
+
+    def run(*args):
+        return subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, text=True, timeout=10,
+            check=True,
+        ).stdout
+
+    try:
+        commit = run("rev-parse", "HEAD").strip() or None
+        changed = run("status", "--porcelain", "--", "backend", "evaluation", "policies")
+    except (OSError, subprocess.SubprocessError):
+        return {"git_commit": None, "git_dirty": None}
+    dirty = False
+    for line in changed.splitlines():
+        path = line[3:].strip().strip('"').split(" -> ")[-1]
+        if path.startswith(("backend/", "policies/")) or (
+            path.startswith("evaluation/") and path.endswith(".py")
+        ):
+            dirty = True
+    return {"git_commit": commit, "git_dirty": dirty}
 
 
 def ratio(n, d):
@@ -220,6 +246,7 @@ def main():
         "dataset": str(args.dataset) if args.dataset else "data/samples",
         "split": split,
         "started_utc": started,
+        **git_state(),
         "truth_sha256": hashlib.sha256(reference).hexdigest(),
         "mode": "Text only, no cache or provider fallback. Token counts cover successful responses only.",
         "estimated_free_tier_cost_inr": 0,

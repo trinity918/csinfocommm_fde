@@ -42,3 +42,33 @@ def test_unreadable_upload_becomes_an_outcome(tmp_path):
         (tmp_path / "salary.pdf").write_bytes(doc.tobytes())
     result = evaluate(tmp_path, router=None)
     assert result["decision"] == "UploadRejected" and result["issues"]
+
+
+def test_git_state_records_commit_and_scoring_code_changes(tmp_path):
+    import shutil
+    import subprocess
+
+    import pytest
+
+    from evaluation.run import git_state
+
+    if not shutil.which("git"):
+        pytest.skip("git unavailable")
+    assert git_state(tmp_path) == {"git_commit": None, "git_dirty": None}
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    for name in ("backend/a.py", "evaluation/run.py", "evaluation/notes.md", "README.md"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text("x\n")
+    git("add", ".")
+    git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "init")
+    state = git_state(tmp_path)
+    assert len(state["git_commit"]) == 40 and state["git_dirty"] is False
+    (tmp_path / "README.md").write_text("changed\n")
+    (tmp_path / "evaluation" / "notes.md").write_text("changed\n")
+    assert git_state(tmp_path)["git_dirty"] is False
+    (tmp_path / "backend" / "a.py").write_text("changed\n")
+    assert git_state(tmp_path)["git_dirty"] is True

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.inference import SYSTEM, Unavailable, decode, task
-from evaluation.run import ROOT, evaluate, score
+from evaluation.run import ROOT, evaluate, git_state, score
 
 
 class SmallModel:
@@ -80,6 +80,7 @@ def main():
         "model": args.model.stem,
         "threads": args.threads,
         "started_utc": started,
+        **git_state(),
         "truth_sha256": hashlib.sha256(reference).hexdigest(),
         "mode": "CPU, text only, JSON object mode. Case timings and token counts include rejected outputs.",
         **score(gold, predictions),
