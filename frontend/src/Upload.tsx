@@ -52,6 +52,13 @@ export function TermsFields({ terms }: { terms?: Terms }) {
   )
 }
 
+// The server accepts application dates up to one day ahead of UTC today, so a
+// reviewer in any time zone can enter today's local date. Later dates are refused.
+function latestDate() {
+  const d = new Date(Date.now() + 86_400_000)
+  return d.toISOString().slice(0, 10)
+}
+
 function validate(files: File[]) {
   if (!files.length) return 'Add a statement and supporting salary documents.'
   if (files.length > 6) return 'Select up to 6 files.'
@@ -148,7 +155,7 @@ export default function Upload({
                 type="date"
                 required
                 min="1901-01-01"
-                max="2200-12-31"
+                max={latestDate()}
                 defaultValue={sample?.terms.application_date}
               />
             </label>

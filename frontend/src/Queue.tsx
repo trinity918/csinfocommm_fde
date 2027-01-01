@@ -156,21 +156,23 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                       )}
                     </td>
                     {isCase && (
-                      <td className="officer-status">
-                        <span className={'status-' + (item.decision_status ?? 'pending')}>
-                          {item.decision_status === 'decided'
-                            ? 'Decided'
-                            : item.decision_status === 'superseded'
-                              ? 'Superseded — decide again'
-                              : 'Pending'}
-                        </span>
-                        {/* A superseded decision belongs to an older revision. It appears in History only. */}
-                        {item.final_decision && item.decision_status === 'decided' && (
-                          <small>
-                            {item.final_decision[0].toUpperCase() + item.final_decision.slice(1)}
-                            {item.decided_by ? ' · ' + item.decided_by : ''}
-                          </small>
-                        )}
+                      <td className="officer-cell">
+                        <div className="officer-status">
+                          <span className={'status-' + (item.decision_status ?? 'pending')}>
+                            {item.decision_status === 'decided'
+                              ? 'Decided'
+                              : item.decision_status === 'superseded'
+                                ? 'Superseded — decide again'
+                                : 'Pending'}
+                          </span>
+                          {/* A superseded decision belongs to an older revision. It appears in History only. */}
+                          {item.final_decision && item.decision_status === 'decided' && (
+                            <small>
+                              {item.final_decision[0].toUpperCase() + item.final_decision.slice(1)}
+                              {item.decided_by ? ' · ' + item.decided_by : ''}
+                            </small>
+                          )}
+                        </div>
                       </td>
                     )}
                     {showOpen && (

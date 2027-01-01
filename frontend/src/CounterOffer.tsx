@@ -37,16 +37,19 @@ function Option({
 
 export default function CounterOfferCard({
   offer,
+  passes,
   load,
   focus,
 }: {
   offer?: CounterOffer
+  // True only when POL-002 actually passes. An unknown FOIR is not "within the cap".
+  passes: boolean
   load?: (preset: Preset) => void
   focus?: (title: string, ids: string[]) => void
 }) {
   if (!offer) return null
   if (!offer.needed)
-    return (
+    return passes && (
       <p className="counter-quiet">
         Requested terms meet the FOIR cap of {offer.cap_pct}%. No restructure needed.
       </p>

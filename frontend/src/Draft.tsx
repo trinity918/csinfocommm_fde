@@ -8,7 +8,7 @@ const line = (span: Span) => span.id.split(':').at(-1)?.replace(/^l/, '') ?? '?'
 
 // Compact but complete source references, grouped by file and page:
 // "statement.pdf p1 lines 2, 3, 4; p2 lines 7".
-export function sourceRefs(item: Case, spans: Map<string, Span>, ids: string[]) {
+function sourceRefs(item: Case, spans: Map<string, Span>, ids: string[]) {
   const names = new Map(item.documents.map((d) => [d.doc_id, d.filename]))
   const groups = new Map<string, Map<number, string[]>>()
   for (const id of ids) {
@@ -69,10 +69,10 @@ export default function Draft({
     terms,
     'Policy ' + result.policy_version + ' · Labels by ' + version.provider + ' ' + version.model + ' · Generated ' + generated,
     '',
-    result.note,
+    readable(result.note),
     '',
     'FIGURES',
-    ...facts.map(([k, f]) => fieldName(k) + ': ' + valueOf(f) + ' · ' + f.formula + (f.sources.length ? ' · Sources: ' + refs(f.sources) : '')),
+    ...facts.map(([k, f]) => fieldName(k) + ': ' + valueOf(f) + ' · ' + readable(f.formula) + (f.sources.length ? ' · Sources: ' + refs(f.sources) : '')),
     '',
     'POLICY CHECKS',
     ...result.rules.map(
@@ -132,7 +132,7 @@ export default function Draft({
         </div>
       </dl>
       <div className="screen-only">{children}</div>
-      <p>{result.note}</p>
+      <p>{readable(result.note)}</p>
       {result.issues.length > 0 && (
         <ul>
           {result.issues.map((issue, i) => (
@@ -157,7 +157,7 @@ export default function Draft({
                 <td>{fieldName(key)}</td>
                 <td>{valueOf(fact)}</td>
                 <td>
-                  {fact.formula}
+                  {readable(fact.formula)}
                   {!!fact.sources.length && <small> Sources: {refs(fact.sources)}</small>}
                 </td>
               </tr>

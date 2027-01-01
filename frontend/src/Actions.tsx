@@ -147,7 +147,10 @@ export function Simulate({ item, close, preset }: { item: Case; close: () => voi
           {result && (
             <div aria-live="polite">
               <Difference before={base} after={result} simulation />
-              <CounterOfferCard offer={result.counter_offer} />
+              <CounterOfferCard
+                offer={result.counter_offer}
+                passes={result.rules.some((r) => r.id === 'POL-002' && r.status === 'pass')}
+              />
             </div>
           )}
         </fieldset>

@@ -470,8 +470,7 @@ dialog .loading {
 dialog .alert {
   margin: 0 22px 18px;
 }
-fieldset,
-.modal-body {
+fieldset {
   padding: 20px 23px;
   display: grid;
   gap: 18px;
@@ -626,7 +625,7 @@ textarea {
     margin-left: 8px;
   }
   .open-items,
-  .officer-status {
+  .officer-cell {
     grid-column: 1 / -1;
   }
   .officer-status {
@@ -700,8 +699,7 @@ textarea {
   }
   dialog > header,
   dialog footer,
-  fieldset,
-  .modal-body {
+  fieldset {
     padding: 14px 16px;
   }
   dialog footer.spread {

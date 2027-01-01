@@ -9,7 +9,7 @@ const KEY = 'creditlens.officer'
 
 // Mirrors the server rule so the officer sees the requirement before submitting.
 // The server still enforces it.
-export const meaningful = (text: string, minimum: number) => {
+const meaningful = (text: string, minimum: number) => {
   const clean = text.split(/\s+/).filter(Boolean).join(' ')
   return clean.length >= minimum && new Set(clean.toLowerCase().split(' ')).size >= 3
 }
@@ -162,7 +162,7 @@ export default function DecisionPanel({ item, saved }: { item: Case; saved: (c: 
               onChange={(e) => setOfficer(e.target.value)}
               maxLength={100}
               autoComplete="name"
-              placeholder="Your name as it should appear on the note"
+              placeholder="Full name"
             />
           </label>
           <label>

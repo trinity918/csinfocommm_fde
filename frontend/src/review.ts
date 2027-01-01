@@ -3,7 +3,7 @@
 // helpers only explain the engine's findings next to the evidence.
 import type { Case, Doc, Fact, IssueDetail, Rule, Span, Version } from './api'
 
-export type DocRecord = Doc['records'][number]
+type DocRecord = Doc['records'][number]
 export type Discrepancy = {
   source: string
   kind: 'running' | 'opening' | 'closing'
@@ -38,7 +38,7 @@ const paise = (value: number) => Math.round(value * 100)
 
 export const integrityRule = (rules: Rule[]) => rules.find((r) => r.id === INTEGRITY)
 
-export function statements(item: Case) {
+function statements(item: Case) {
   return item.documents
     .flatMap((doc) => doc.records)
     .filter((r): r is DocRecord & { start: string; opening: number; closing: number; rows: NonNullable<DocRecord['rows']> } =>
@@ -50,7 +50,7 @@ export function statements(item: Case) {
 // Rebuild running balances from the printed opening balance and signed
 // movements, in printed order, the same way the engine does. Integer paise
 // avoid floating-point drift. Only sources the engine itself flagged are shown.
-export function reconcile(item: Case, flagged: Set<string>): Discrepancy[] {
+function reconcile(item: Case, flagged: Set<string>): Discrepancy[] {
   const found: Discrepancy[] = []
   let previous: number | undefined
   for (const record of statements(item)) {
@@ -184,7 +184,7 @@ function legacyItems(item: Case, version: Version, pending: Set<string>): OpenIt
   })
 }
 
-export const issueDetails = (version: Version) => {
+const issueDetails = (version: Version) => {
   const details = version.result.issues_detail
   return details && details.length === version.result.issues.length ? details : undefined
 }
@@ -215,7 +215,7 @@ export function discrepanciesFor(item: Case, version: Version, items: OpenItem[]
   return reconcile(item, new Set(rule && rule.status !== 'pass' ? rule.sources : []))
 }
 
-export type RowFlag = { discrepancy?: Discrepancy; review?: boolean; scan?: boolean }
+type RowFlag = { discrepancy?: Discrepancy; review?: boolean; scan?: boolean }
 export function rowFlags(items: OpenItem[]) {
   const flags = new Map<string, RowFlag>()
   for (const i of items)

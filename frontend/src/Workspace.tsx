@@ -332,7 +332,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                     discrepancies={rule === integrity ? discrepancies : []}
                   >
                     {rule.id === 'POL-002' && result.counter_offer?.needed && (
-                      <CounterOfferCard offer={result.counter_offer} load={setSimulate} focus={focus} />
+                      <CounterOfferCard offer={result.counter_offer} passes={false} load={setSimulate} focus={focus} />
                     )}
                   </RuleLine>
                 ))}
@@ -449,7 +449,12 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
             {tab === 'Draft' && (
               <Draft item={item} version={version} spans={spans} saved={update}>
                 <Checklist items={items} focus={focus} correct={correct} compact />
-                <CounterOfferCard offer={result.counter_offer} load={setSimulate} focus={focus} />
+                <CounterOfferCard
+                  offer={result.counter_offer}
+                  passes={result.rules.some((r) => r.id === 'POL-002' && r.status === 'pass')}
+                  load={setSimulate}
+                  focus={focus}
+                />
               </Draft>
             )}
           </div>
