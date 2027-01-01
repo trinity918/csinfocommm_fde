@@ -151,7 +151,8 @@ def env_limit(name, default, low, high):
 
 
 def configured():
-    primary = os.getenv("PRIMARY_PROVIDER", "groq")
+    # Gemini is primary by default: it scored best on both frozen held-out sets.
+    primary = os.getenv("PRIMARY_PROVIDER", "").strip() or "gemini"
     if primary not in DEFAULTS:
         raise ValueError("PRIMARY_PROVIDER must be groq or gemini")
     return [
