@@ -530,7 +530,9 @@ def assess(
     through = as_of if as_of in ev.days else last_required
     bounces = None
     if covered and not any(since <= d <= as_of for d in ev.unresolved):
-        bounces = sum(since <= d <= as_of for d in ev.returns)
+        # One failed payment often prints a return row and a charge row on the
+        # same day. Each distinct day with a return counts once.
+        bounces = len({d for d in ev.returns if since <= d <= as_of})
     elif not covered:
         ev.flag(
             f"Statements do not cover {since} through {last_required}, the {window}-day "
@@ -575,7 +577,7 @@ def assess(
         "bounces": _fact(
             bounces,
             "count",
-            f"Returned payments from {since} through {through} "
+            f"Distinct days with a returned payment from {since} through {through} "
             f"({window}-day window ending on the application date {as_of}).",
             refs["bounce"] or refs["window"],
         ),

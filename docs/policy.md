@@ -11,7 +11,7 @@ to 45% to illustrate how an officer can compare policy changes.
 |---|---|---|
 | POL-001 | Median net pay from three monthly slips at least ₹25,000 | Reject |
 | POL-002 | Existing monthly EMIs plus proposed EMI at most 50% of income under 1.0 | Reject |
-| POL-003 | At most one payment return in the 90 calendar days ending on, and including, the application date | Reject |
+| POL-003 | Returned payments on at most one distinct day in the 90 calendar days ending on, and including, the application date | Reject |
 | POL-004 | Mean daily closing balance of at least ₹5,000 | Refer |
 | POL-005 | Each salary credit differs from that month's slip by at most 5% of slip net | Refer |
 | POL-006 | One complete statement and one slip for each of the three preceding calendar months | Refer |
@@ -63,9 +63,9 @@ records the final decision.
   carry between statements.
 - The synthetic statements represent an active EMI with one equal debit per
   month. Compare the multiset of EMI amounts across months. A changed series
-  needs review. A return charge represents one return in this format.
-  Production data would require lender identifiers, reversal pairing and
-  separate events for charges and failed payments.
+  needs review. Returns are counted by **distinct day**: a failed payment and
+  its return charge on the same date count as one return. Production data
+  would require lender identifiers and reversal pairing.
 - The return window (POL-003) is the 90 calendar days **[D − 89, D]**, where
   D is the application date. Coverage is complete when the supplied statements
   cover every day from D − 89 through D − 1. Day D counts when a supplied

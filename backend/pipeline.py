@@ -27,10 +27,9 @@ def read_files(files):
             if not content.startswith(b"%PDF-"):
                 raise ValueError("Only PDF documents are supported.")
             try:
+                # extract() enforces encryption and the page limit.
+                doc = extract(content, f"d{n}", name, deadline=deadline)
                 with pymupdf.open(stream=content, filetype="pdf") as pdf:
-                    if pdf.needs_pass or not 1 <= len(pdf) <= 12:
-                        raise ValueError("Expected 1–12 unencrypted pages per PDF.")
-                    doc = extract(content, f"d{n}", name, deadline=deadline)
                     doc.update(verified=[], sha256=digest)
                     for page in pdf:
                         spans = [

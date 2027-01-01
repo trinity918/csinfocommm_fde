@@ -7,7 +7,7 @@ import os
 import threading
 import time
 from collections import deque
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .engine import assess, emi
 from .inference import LABELS, Router, Unavailable, configured
@@ -91,6 +91,21 @@ class Decision(BaseModel):
     rationale: str = Field(min_length=3, max_length=2000)
     officer: str = Field(min_length=2, max_length=100)
     integrity_override_reason: str | None = Field(default=None, max_length=2000)
+
+
+FIELD_RULES = {
+    "principal": "Loan amount must be more than 0 and at most 10,000,000,000.",
+    "annual_rate": "Annual interest rate must be between 0 and 100%.",
+    "months": "Tenure must be a whole number of months from 1 to 600.",
+}
+
+
+def terms_error(exc: ValidationError) -> str:
+    """Readable, field-named messages instead of pydantic's report format."""
+    fields = dict.fromkeys(
+        str(error["loc"][0]) for error in exc.errors() if error["loc"]
+    )
+    return " ".join(FIELD_RULES.get(f, f"{f} is invalid.") for f in fields)
 
 
 def now():
@@ -323,14 +338,25 @@ def create_app(folder=None, router=None, password=None):
         synthetic: bool = Form(...),
         uploads: list[UploadFile] = File(..., alias="files"),
     ):
-        if (
-            not synthetic
-            or not name.strip()
-            or not 1901 <= application_date.year <= 2200
-        ):
+        if not synthetic:
+            raise HTTPException(422, "Confirm that the applicant and documents are synthetic.")
+        if not name.strip():
+            raise HTTPException(422, "Enter the applicant's name.")
+        latest = datetime.now(UTC).date() + timedelta(days=1)
+        if application_date > latest or application_date.year < 1901:
             raise HTTPException(
-                422, "Use a synthetic applicant with a valid name and application date."
+                422,
+                f"Application date must be a real date no later than {latest.isoformat()}.",
             )
+        try:
+            values = Terms(
+                principal=principal, annual_rate=annual_rate, months=months
+            ).model_dump()
+            emi(**values)
+        except ValidationError as e:
+            raise HTTPException(422, terms_error(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, f"Loan terms: {e}") from e
         if (
             len(uploads) > 6
             or sum(f.size or 0 for f in uploads) > 15_000_000
@@ -340,10 +366,6 @@ def create_app(folder=None, router=None, password=None):
         if not gate.acquire(blocking=False):
             raise HTTPException(429, "A case is processing. Retry in a moment.")
         try:
-            values = Terms(
-                principal=principal, annual_rate=annual_rate, months=months
-            ).model_dump()
-            emi(**values)
             terms = dict(
                 **values,
                 application_date=application_date.isoformat(),

@@ -11,6 +11,8 @@ from time import monotonic
 
 import pymupdf as pdf
 
+MAX_PAGES = 12  # per PDF; the single page limit for uploads and evaluation
+
 
 class DocumentTimeout(ValueError):
     """An upload exceeded its shared document extraction time budget."""
@@ -245,8 +247,8 @@ def extract(content: bytes, doc_id: str, filename: str, *, deadline=None) -> dic
     except (ValueError, RuntimeError) as exc:
         raise ValueError("Unreadable PDF file.") from exc
     with doc:
-        if doc.needs_pass or not 1 <= len(doc) <= 24:
-            raise ValueError("Provide an unencrypted PDF with 1–24 pages.")
+        if doc.needs_pass or not 1 <= len(doc) <= MAX_PAGES:
+            raise ValueError(f"Provide an unencrypted PDF with 1–{MAX_PAGES} pages.")
         result = {
             "doc_id": doc_id,
             "filename": filename,
