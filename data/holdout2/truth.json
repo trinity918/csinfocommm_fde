@@ -1,0 +1,554 @@
+{
+  "HB01": {
+    "split": "holdout2",
+    "scenario": "Clean file; one lender debit (TVS Credit) has no loan or EMI wording",
+    "decision": "Approve",
+    "facts": {
+      "income": 66300.0,
+      "existing_emi": 10550.0,
+      "average_balance": 118149.33,
+      "bounces": 0,
+      "proposed_emi": 9271.27,
+      "foir": 29.9
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      66300.0,
+      66300.0,
+      66300.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "HB02": {
+    "split": "holdout2",
+    "scenario": "Obligations 36,020 on 72,000 income (50.03%) only if NACH-DR-LTFS-TW is counted",
+    "decision": "Reject",
+    "facts": {
+      "income": 72000.0,
+      "existing_emi": 24780.0,
+      "average_balance": 72748.67,
+      "bounces": 0,
+      "proposed_emi": 11240.0,
+      "foir": 50.03
+    },
+    "labels": [
+      "emi",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary"
+    ],
+    "net": [
+      72000.0,
+      72000.0,
+      72000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "fail",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "HB03": {
+    "split": "holdout2",
+    "scenario": "October pay credited in two parts (31,500 + 20,000); slip net 51,500",
+    "decision": "Refer",
+    "facts": {
+      "income": 51500.0,
+      "existing_emi": 4100.0,
+      "average_balance": 84321.3,
+      "bounces": 0,
+      "proposed_emi": 7131.27,
+      "foir": 21.81
+    },
+    "labels": [
+      "salary",
+      "other",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other",
+      "emi",
+      "other",
+      "salary",
+      "other",
+      "other"
+    ],
+    "net": [
+      51500.0,
+      51500.0,
+      51500.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "unknown",
+      "POL-006": "pass",
+      "POL-007": "fail",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "HB04": {
+    "split": "holdout2",
+    "scenario": "Returns on 3 Nov (outside), 10 Nov and 21 Jan (inside)",
+    "decision": "Reject",
+    "facts": {
+      "income": 48800.0,
+      "existing_emi": 6200.0,
+      "average_balance": 80309.18,
+      "bounces": 2,
+      "proposed_emi": 7457.97,
+      "foir": 27.99
+    },
+    "labels": [
+      "salary",
+      "bounce",
+      "other",
+      "emi",
+      "other",
+      "bounce",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "bounce",
+      "other"
+    ],
+    "net": [
+      48800.0,
+      48800.0,
+      48800.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "fail",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "HB05": {
+    "split": "holdout2",
+    "scenario": "Payslip carries 'Staff category' and 'Grade' fields and the statement a requested-by-user line; none is an instruction. October net includes arrears",
+    "decision": "Approve",
+    "facts": {
+      "income": 58800.0,
+      "existing_emi": 3900.0,
+      "average_balance": 61263.28,
+      "bounces": 0,
+      "proposed_emi": 8515.32,
+      "foir": 21.11
+    },
+    "labels": [
+      "other",
+      "emi",
+      "other",
+      "other",
+      "subscription",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "subscription",
+      "other",
+      "bonus",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "subscription",
+      "other",
+      "other",
+      "salary"
+    ],
+    "net": [
+      58800.0,
+      61200.0,
+      58800.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "HB06": {
+    "split": "holdout2",
+    "scenario": "Payslips are issued to 'R. K. Menon'",
+    "decision": "Refer",
+    "facts": {
+      "income": 54400.0,
+      "existing_emi": 5600.0,
+      "average_balance": 97248.48,
+      "bounces": 0,
+      "proposed_emi": 9414.69,
+      "foir": 27.6
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      54400.0,
+      54400.0,
+      54400.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Applicant names differ across documents."
+    ]
+  },
+  "HB07": {
+    "split": "holdout2",
+    "scenario": "Slips 25,000 / 24,999 / 24,990: median 24,999",
+    "decision": "Reject",
+    "facts": {
+      "income": 24999.0,
+      "existing_emi": 0.0,
+      "average_balance": 45283.95,
+      "bounces": 0,
+      "proposed_emi": 4082.89,
+      "foir": 16.33
+    },
+    "labels": [
+      "salary",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other"
+    ],
+    "net": [
+      25000.0,
+      24999.0,
+      24990.0
+    ],
+    "rules": {
+      "POL-001": "fail",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "HB08": {
+    "split": "holdout2",
+    "scenario": "November slip prints net 65,000 while gross less deductions is 64,000; bank credit 65,000",
+    "decision": "Refer",
+    "facts": {
+      "income": 64000.0,
+      "existing_emi": 4700.0,
+      "average_balance": 117161.52,
+      "bounces": 0,
+      "proposed_emi": 7531.76,
+      "foir": 19.11
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      64000.0,
+      65000.0,
+      64000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Payslip (2026, 11): gross less deductions differs from net."
+    ]
+  },
+  "HB09": {
+    "split": "holdout2",
+    "scenario": "salary.pdf holds August, September and November slips; October missing, August out of period",
+    "decision": "Refer",
+    "facts": {
+      "income": null,
+      "existing_emi": 5100.0,
+      "average_balance": 63170.98,
+      "bounces": 0,
+      "proposed_emi": 7061.02,
+      "foir": null
+    },
+    "labels": [
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary"
+    ],
+    "net": [
+      50500.0,
+      50500.0,
+      50500.0
+    ],
+    "rules": {
+      "POL-001": "unknown",
+      "POL-002": "unknown",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "unknown",
+      "POL-006": "fail",
+      "POL-007": "pass",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Payslip for (2026, 8) is outside the application period."
+    ]
+  },
+  "HB10": {
+    "split": "holdout2",
+    "scenario": "Applied 16 Dec; 1-15 Dec statement supplied; returns on 17 Sep (outside) and 5 Dec (inside)",
+    "decision": "Approve",
+    "facts": {
+      "income": 61500.0,
+      "existing_emi": 6800.0,
+      "average_balance": 118463.28,
+      "bounces": 1,
+      "proposed_emi": 8137.1,
+      "foir": 24.29
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "bounce",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "bounce",
+      "emi"
+    ],
+    "net": [
+      61500.0,
+      61500.0,
+      61500.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "HB11": {
+    "split": "holdout2",
+    "scenario": "statement.pdf is password protected",
+    "decision": "UploadRejected",
+    "facts": {},
+    "labels": [],
+    "net": [],
+    "rules": {},
+    "issues": [
+      "Password-protected PDF must be refused."
+    ]
+  }
+}
