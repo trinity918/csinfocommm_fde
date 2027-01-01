@@ -164,7 +164,10 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
     const selected = ids.map((id) => spans.get(id)).filter((s): s is Span => !!s)
     if (!selected.length) return
     select({ title, spans: selected, index: 0 })
-    if (window.matchMedia('(max-width: 900px)').matches) document.getElementById('evidence')?.scrollIntoView()
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      // The newly mounted source excerpt changes the page height.
+      requestAnimationFrame(() => document.getElementById('evidence')?.scrollIntoView())
+    }
   }
   const labels = Array.from(new Set(rows.map((row) => version.labels[row.id] ?? 'uncertain')))
   function setTab(next: (typeof tabs)[number], entry = version) {
