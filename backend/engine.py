@@ -239,6 +239,9 @@ class Evidence:
     # An issue that cannot be tied to particular sources disputes every
     # document-derived input.
     global_dispute: bool = False
+    # Core-month debits under a payment mandate that are not labelled emi:
+    # month -> [(source, normalised counterparty, amount, label)].
+    mandates: dict = field(default_factory=lambda: defaultdict(list))
 
     def flag(self, message: str, *refs, dispute=True, **extra):
         self.issues.append(message)
@@ -333,21 +336,53 @@ EXPLICIT_OBLIGATION = re.compile(
 )
 # A payment mandate plus a lender or loan type, in either order.
 MANDATE = re.compile(
-    r"\b(?:nach|ecs|ach|e-?mandate|standing instruction|auto[ -]?debit|si)\b", re.I
+    r"\b(?:nach|ecs|ach|e[- ]?mandate|standing instruction|auto[ -]?debit|si)\b", re.I
 )
 LENDER = re.compile(
     r"\b(?:fin(?:ance|ancial|serv|corp|cap)?|\w+fin|capital|car|vehicle|home|housing"
-    r"|personal|two[ -]?wheeler|consumer durable|lending)\b",
+    r"|personal|two[ -]?wheeler|tw|credit|consumer durable|lending)\b",
     re.I,
 )
 # Recurring payments that are not credit obligations unless loan words appear.
 NOT_OBLIGATION = re.compile(
     r"\b(?:insurance|premium|maintenance|society|policy|sip|mutual fund|rent"
     r"|broadband|electricity|utility|bill|dth|recharge|mobile|cover|accident|gym"
-    r"|membership|club)\b",
+    r"|membership|club|subscription|ott|streaming|savings|sweep|own|self|deposit|rd"
+    r"|ppf|nps|mf)\b",
     re.I,
 )
 SALARY_WORDS = re.compile(r"\b(salary|payroll)\b", re.I)
+
+
+def _separated(text):
+    """Treat -, / and _ as word breaks so "NACH-DR-XYZ" reads as words."""
+    return re.sub(r"[-/_|]+", " ", text)
+
+
+def _counterparty(text):
+    """Memo without digits or punctuation, for matching a payee across months."""
+    return " ".join(re.sub(r"[^A-Z]+", " ", _separated(text).upper()).split())
+
+
+def _recurring_mandates(evidence, months):
+    """Mandate debits with the same payee and exact amount in every core month.
+
+    This is how a loan EMI looks even when its memo has no loan word, so a
+    non-emi label on it needs a person to confirm. It never creates a label.
+    """
+    if not months:
+        return []
+    per_month = [
+        {(payee, amount): source for source, payee, amount, _ in evidence.mandates[m]}
+        for m in months
+    ]
+    common = set(per_month[0]).intersection(*per_month[1:])
+    found = []
+    for payee, amount in sorted(common):
+        if not payee or NOT_OBLIGATION.search(payee):
+            continue
+        found.append((payee, -amount, [rows[(payee, amount)] for rows in per_month]))
+    return found
 
 
 def looks_like_obligation(text):
@@ -442,6 +477,16 @@ def _statement(record, start, end, labels, evidence, *, core, since):
             installments.append(-amount)
             if core:
                 evidence.refs["emi"].append(source)
+        if (
+            core
+            and amount < 0
+            and label not in ("emi", "bounce")
+            and source not in evidence.reviewed
+            and MANDATE.search(_separated(row.get("description", "")))
+        ):
+            evidence.mandates[month].append(
+                (source, _counterparty(row.get("description", "")), amount, label)
+            )
         elif label == "bounce" and day >= since:
             evidence.returns.append(day)
             evidence.refs["bounce"].append(source)
@@ -634,8 +679,16 @@ def assess(
     complete_months = len(ev.slips.keys() & ev.salaries.keys())
 
     # A partial bank file cannot establish zero obligations or zero returns.
+    # A recurring mandate debit not labelled emi may be a hidden loan EMI.
+    hidden = _recurring_mandates(ev, list(periods)) if full else []
+    for payee, amount, sources in hidden:
+        ev.flag(
+            f"Recurring mandate debit of {_display(amount)} to {payee} in every month "
+            "is not labelled EMI. Confirm whether it is a loan repayment.",
+            *sources,
+        )
     existing = None
-    if full and not core_uncertain:
+    if full and not core_uncertain and not hidden:
         patterns = list(ev.installments.values())
         if all(series == patterns[0] for series in patterns):
             existing = sum(patterns[0], ZERO)
