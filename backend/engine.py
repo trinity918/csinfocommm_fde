@@ -192,9 +192,39 @@ def _unique(items):
     return list(dict.fromkeys(item for item in items if item))
 
 
+# Issue categories for the reviewer interface. Matching is on the engine's own
+# fixed message wording, so it is deterministic.
+_KINDS = (
+    ("injection", r"instruction-like"),
+    ("scan", r"^Verify scanned"),
+    ("balance", r"balance .*(?:reconcile|differs)|does not reconcile"),
+    ("classification", r"classification|disagree on net pay|EMI amounts"),
+    ("name", r"name"),
+    ("coverage", r"do not cover"),
+    ("period", r"period|Expected statement|Unexpected|Duplicate (?:statement|slip)"
+               r"|date or order|salary month"),
+    ("arithmetic", r"Gross less deductions"),
+)
+
+
+def _kind(message):
+    return next(
+        (kind for kind, pattern in _KINDS if re.search(pattern, message, re.I)), "other"
+    )
+
+
+def _detail(message, refs=(), **extra):
+    detail = {"message": message, "kind": _kind(message), "sources": _unique(refs)}
+    for key, value in extra.items():
+        if value is not None:
+            detail[key] = float(value) if isinstance(value, Decimal) else value
+    return detail
+
+
 @dataclass
 class Evidence:
     issues: list[str] = field(default_factory=list)
+    details: list[dict] = field(default_factory=list)
     slips: dict = field(default_factory=dict)
     salaries: dict = field(default_factory=dict)
     installments: dict = field(default_factory=dict)
@@ -210,8 +240,9 @@ class Evidence:
     # document-derived input.
     global_dispute: bool = False
 
-    def flag(self, message: str, *refs, dispute=True):
+    def flag(self, message: str, *refs, dispute=True, **extra):
         self.issues.append(message)
+        self.details.append(_detail(message, [r for r in refs if r], **extra))
         self.refs["problems"].extend(r for r in refs if r)
         if dispute:
             if any(refs):
@@ -223,6 +254,7 @@ class Evidence:
         """Warnings from extraction and screening have no specific source."""
         messages = list(messages)
         self.issues.extend(messages)
+        self.details.extend(_detail(m) for m in messages)
         self.global_dispute |= bool(messages)
 
 
@@ -350,6 +382,9 @@ def _statement(record, start, end, labels, evidence, *, core, since):
         evidence.flag(
             f"Opening balance for {month} differs from the prior closing balance.",
             refs.get("opening"),
+            printed=running,
+            expected=previous,
+            date=start.isoformat(),
         )
     changes = defaultdict(Decimal)
     if core:
@@ -382,6 +417,9 @@ def _statement(record, start, end, labels, evidence, *, core, since):
             evidence.flag(
                 f"Running balance on {day} does not reconcile. Expected ₹{running:,.2f}.",
                 source,
+                printed=_money(row["balance"]),
+                expected=running,
+                date=day.isoformat(),
             )
         label = labels.get(source)
         if (
@@ -391,7 +429,9 @@ def _statement(record, start, end, labels, evidence, *, core, since):
             or (source not in evidence.reviewed and _contradiction(row, label))
         ):
             evidence.flag(
-                f"Review classification or payment direction on {day}.", source
+                f"Review classification or payment direction on {day}.",
+                source,
+                date=day.isoformat(),
             )
             evidence.unresolved.add(day)
         elif label == "salary":
@@ -408,7 +448,11 @@ def _statement(record, start, end, labels, evidence, *, core, since):
     if running != _money(record["closing"]):
         reconciles = False
         evidence.flag(
-            f"Closing balance for {month} does not reconcile.", refs.get("closing")
+            f"Closing balance for {month} does not reconcile.",
+            refs.get("closing"),
+            printed=_money(record["closing"]),
+            expected=running,
+            date=end.isoformat(),
         )
     if not reconciles:
         # A printed-balance mismatch puts every figure from this month in doubt,
@@ -460,6 +504,8 @@ def _collect(documents, periods, labels, name, since, as_of):
                         evidence.flag(
                             f"Gross less deductions does not match net pay for {month}.",
                             *slip["sources"].values(),
+                            printed=net,
+                            expected=gross - deducted,
                         )
                 evidence.slips[month] = net
                 evidence.refs["net"].append(slip["sources"]["net"])
@@ -688,6 +734,15 @@ def assess(
     tolerance = policy["POL-005"]["max"]
     low, high = policy["POL-009"]["min"], policy["POL-009"]["max"]
     issues = _unique(ev.issues)
+    # One detail per unique issue, in the same order, merging repeated sources.
+    merged = {}
+    for detail in ev.details:
+        if detail["message"] in merged:
+            known = merged[detail["message"]]
+            known["sources"] = _unique(known["sources"] + detail["sources"])
+        else:
+            merged[detail["message"]] = dict(detail)
+    issues_detail = [merged[message] for message in issues]
     rules = [
         _finding(
             policy,
@@ -796,6 +851,7 @@ def assess(
         "facts": facts,
         "rules": rules,
         "issues": issues,
+        "issues_detail": issues_detail,
         "note": note,
         # Additive: computed after the decision and never feeds back into it.
         "counter_offer": counter_offer(
