@@ -124,3 +124,53 @@ def test_reviewed_reclassification_is_respected():
     docs, labels, terms = build("ECS CAR INSTALMENT", "other")
     docs[0]["reviewed"] = [k for k in labels if k.endswith("-debit")]
     assert assess(docs, labels, terms)["decision"] == "Approve"
+
+
+# QA-17: lender shorthands, mandates in either order, abbreviated instalments.
+QA17 = [
+    "NACH DR BAJAJ FINSERV",
+    "NACH-DR-BAJAJFIN",
+    "ACH D- TATA CAPITAL LTD",
+    "AUTO DEBIT HDB FINANCIAL SERVICES",
+    "SI HDFC BANK AUTO LN",
+    "EQ MONTHLY INSTL 0042",
+    "TWO WHEELER FINANCE NACH",
+]
+
+
+@pytest.mark.parametrize("memo", QA17)
+def test_qa17_shorthand_obligations_need_review(memo):
+    result = assess(*build(memo, "other"))
+    assert result["decision"] != "Approve"
+    assert any("classification" in issue for issue in result["issues"])
+
+
+# QA-18: insurance, society and similar mandates are not credit obligations.
+@pytest.mark.parametrize(
+    "memo",
+    [
+        "ECS CAR INSURANCE RENEWAL",
+        "NACH HOME INSURANCE POLICY",
+        "NACH HOUSING SOCIETY MAINTENANCE",
+        "NACH LIC PREMIUM",
+        "SI HOME BROADBAND",
+        "ACH SIP MUTUAL FUND",
+    ],
+)
+def test_qa18_non_credit_mandates_are_not_flagged(memo):
+    assert assess(*build(memo, "other"))["decision"] == "Approve"
+
+
+def test_explicit_loan_word_wins_over_insurance_word():
+    result = assess(*build("HOME LOAN EMI INCL INSURANCE", "other"))
+    assert result["decision"] != "Approve"
+
+
+def test_credit_card_bill_is_reviewed_but_not_counted():
+    flagged = assess(*build("CREDIT CARD BILL PAYMENT", "other"))
+    assert flagged["decision"] != "Approve"
+    docs, labels, terms = build("CREDIT CARD BILL PAYMENT", "other")
+    docs[0]["reviewed"] = [k for k in labels if k.endswith("-debit")]
+    confirmed = assess(docs, labels, terms)
+    assert confirmed["decision"] == "Approve"
+    assert confirmed["facts"]["existing_emi"]["value"] == 0

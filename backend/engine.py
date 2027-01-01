@@ -188,17 +188,37 @@ RETURN_WORDS = re.compile(
 # Debit wording that usually means a loan obligation. A match never creates
 # an EMI. It only requires a human to confirm any other classification, so
 # a missed obligation cannot silently lower FOIR.
-_MANDATE = r"(?:nach|ecs|ach|e-?mandate|standing instruction)"
-_LOAN_KIND = (
-    r"(?:fin|finance|financial|car|vehicle|home|housing|personal|two[ -]?wheeler"
-    r"|consumer durable|lending|mortgage)"
+# Explicit loan wording. A credit card bill is reviewed too, but the engine
+# never adds it to FOIR; only rows a person or the model labels emi count.
+EXPLICIT_OBLIGATION = re.compile(
+    r"\b(?:emis?|e\.m\.i\.?|eq(?:uated|\.)? monthly|instal{1,2}ments?|instl|inst"
+    r"|loans?|ln|repayments?|mortgage|credit\s*card)\b",
+    re.I,
 )
-OBLIGATION_WORDS = re.compile(
-    rf"\b(?:emis?|e\.m\.i\.?|equated monthly|instal{{1,2}}ments?|loans?|repayments?"
-    rf"|mortgage|{_MANDATE}\b.*\b{_LOAN_KIND})\b",
+# A payment mandate plus a lender or loan type, in either order.
+MANDATE = re.compile(
+    r"\b(?:nach|ecs|ach|e-?mandate|standing instruction|auto[ -]?debit|si)\b", re.I
+)
+LENDER = re.compile(
+    r"\b(?:fin(?:ance|ancial|serv|corp|cap)?|\w+fin|capital|car|vehicle|home|housing"
+    r"|personal|two[ -]?wheeler|consumer durable|lending)\b",
+    re.I,
+)
+# Recurring payments that are not credit obligations unless loan words appear.
+NOT_OBLIGATION = re.compile(
+    r"\b(?:insurance|premium|maintenance|society|policy|sip|mutual fund|rent"
+    r"|broadband|electricity|utility|bill|dth|recharge|mobile)\b",
     re.I,
 )
 SALARY_WORDS = re.compile(r"\b(salary|payroll)\b", re.I)
+
+
+def looks_like_obligation(text):
+    if EXPLICIT_OBLIGATION.search(text):
+        return True
+    if NOT_OBLIGATION.search(text):
+        return False
+    return bool(MANDATE.search(text) and LENDER.search(text))
 
 
 def _contradiction(row, label):
@@ -206,7 +226,7 @@ def _contradiction(row, label):
     text = row.get("description", "")
     if RETURN_WORDS.search(text):
         return label != "bounce"
-    if _number(row.get("amount", 0)) < 0 and OBLIGATION_WORDS.search(text):
+    if _number(row.get("amount", 0)) < 0 and looks_like_obligation(text):
         return label != "emi"
     if SALARY_WORDS.search(text):
         return label != "salary"
