@@ -58,15 +58,7 @@ export function Checklist({ items, focus, correct, compact = false }: Props) {
       <ol>
         {items.map((item) => (
           <li key={item.key}>
-            <span className="kind">
-              {item.kind === 'scan'
-                ? 'Scan'
-                : item.kind === 'balance'
-                  ? 'Balance'
-                  : item.kind === 'classification'
-                    ? 'Label'
-                    : 'Check'}
-            </span>
+            <span className="kind">{item.tag}</span>
             <div>
               <p>{readable(item.text)}</p>
               {!compact && item.discrepancy && (

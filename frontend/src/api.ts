@@ -61,6 +61,16 @@ export type Assessment = {
   issues: string[]
   note: string
   counter_offer?: CounterOffer
+  // One structured finding per entry in `issues` (absent on older stored cases).
+  issues_detail?: IssueDetail[]
+}
+export type IssueDetail = {
+  message: string
+  kind: 'injection' | 'scan' | 'balance' | 'classification' | 'name' | 'coverage' | 'period' | 'arithmetic' | 'other'
+  sources: string[]
+  printed?: number | null
+  expected?: number | null
+  date?: string | null
 }
 export type CounterOption = { principal: number; months: number; emi: number; foir: number }
 // Deterministic FOIR restructure from the engine. It addresses POL-002 only.

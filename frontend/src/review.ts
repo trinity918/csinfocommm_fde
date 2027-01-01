@@ -1,7 +1,7 @@
 // Display-side review state derived from the saved assessment. Nothing here
 // changes a decision: the backend engine owns every policy outcome. These
 // helpers only explain the engine's findings next to the evidence.
-import type { Case, Doc, Fact, Rule, Span, Version } from './api'
+import type { Case, Doc, Fact, IssueDetail, Rule, Span, Version } from './api'
 
 export type DocRecord = Doc['records'][number]
 export type Discrepancy = {
@@ -16,8 +16,21 @@ export type OpenItem = {
   key: string
   text: string
   kind: 'scan' | 'balance' | 'classification' | 'other'
+  // Short category shown beside the item, e.g. "Name" or "Coverage".
+  tag: string
   sources: string[]
   discrepancy?: Discrepancy
+}
+const TAGS: Record<IssueDetail['kind'], string> = {
+  injection: 'Text',
+  scan: 'Scan',
+  balance: 'Balance',
+  classification: 'Label',
+  name: 'Name',
+  coverage: 'Coverage',
+  period: 'Period',
+  arithmetic: 'Slip',
+  other: 'Check',
 }
 
 const INTEGRITY = 'POL-008'
@@ -109,14 +122,38 @@ export function flaggedSources(version: Version, pending: Set<string>) {
 export const isProvisional = (fact: Fact, flagged: Set<string>) =>
   fact.value !== null && fact.sources.some((s) => flagged.has(s))
 
-// Map each engine issue to the evidence it concerns so the officer can act on it.
-export function openItems(item: Case, version: Version, pending: Set<string>): OpenItem[] {
+function detailItems(details: IssueDetail[], pending: Set<string>): OpenItem[] {
+  return details.map((d, index) => {
+    const key = index + ':' + d.message
+    const sources = d.kind === 'scan' ? d.sources.filter((s) => pending.has(s)) : d.sources
+    const kind: OpenItem['kind'] =
+      d.kind === 'scan' || d.kind === 'balance' || d.kind === 'classification' ? d.kind : 'other'
+    let discrepancy: Discrepancy | undefined
+    if (d.kind === 'balance' && d.printed != null && d.expected != null && d.sources[0]) {
+      const p = paise(d.printed)
+      const e = paise(d.expected)
+      discrepancy = {
+        source: d.sources[0],
+        kind: /^opening/i.test(d.message) ? 'opening' : /^closing/i.test(d.message) ? 'closing' : 'running',
+        date: d.date ?? '',
+        printed: p / 100,
+        expected: e / 100,
+        delta: (p - e) / 100,
+      }
+    }
+    return { key, text: d.message, kind, tag: TAGS[d.kind] ?? 'Check', sources, discrepancy }
+  })
+}
+
+// Older stored assessments have only message strings. Match their known
+// wording to evidence so the checklist still links to the right lines.
+function legacyItems(item: Case, version: Version, pending: Set<string>): OpenItem[] {
   const rule = integrityRule(version.result.rules)
   const flagged = new Set(rule && rule.status !== 'pass' ? rule.sources : [])
   const discrepancies = reconcile(item, flagged)
   const records = item.documents.flatMap((d) => d.records)
   const rows = records.flatMap((r) => r.rows ?? [])
-  const items: OpenItem[] = version.result.issues.map((text, index) => {
+  return version.result.issues.map((text, index): OpenItem => {
     const key = index + ':' + text
     let match = text.match(/^Verify scanned (.+) for (\d{4}-\d{2}) /)
     if (match) {
@@ -124,33 +161,58 @@ export function openItems(item: Case, version: Version, pending: Set<string>): O
       const source = field.startsWith('transaction ')
         ? field.slice(12)
         : records.find((r) => r.month === month && r.sources[field])?.sources[field]
-      return { key, text, kind: 'scan', sources: source && pending.has(source) ? [source] : [] }
+      return { key, text, kind: 'scan', tag: 'Scan', sources: source && pending.has(source) ? [source] : [] }
     }
     match = text.match(/^Running balance on (\d{4}-\d{2}-\d{2}) /)
     if (match) {
       const d = discrepancies.find((x) => x.kind === 'running' && x.date === match![1])
-      return { key, text, kind: 'balance', sources: d ? [d.source] : [], discrepancy: d }
+      return { key, text, kind: 'balance', tag: 'Balance', sources: d ? [d.source] : [], discrepancy: d }
     }
     match = text.match(/^(Opening|Closing) balance for (\d{4}-\d{2}) /)
     if (match) {
       const kind = match[1] === 'Opening' ? 'opening' : 'closing'
       const d = discrepancies.find((x) => x.kind === kind && x.date.startsWith(match![2]))
-      return { key, text, kind: 'balance', sources: d ? [d.source] : [], discrepancy: d }
+      return { key, text, kind: 'balance', tag: 'Balance', sources: d ? [d.source] : [], discrepancy: d }
     }
     match = text.match(/^Review classification or payment direction on (\d{4}-\d{2}-\d{2})/)
     if (match) {
       const ids = rows.filter((r) => r.date === match![1] && flagged.has(r.id)).map((r) => r.id)
-      return { key, text, kind: 'classification', sources: ids }
+      return { key, text, kind: 'classification', tag: 'Label', sources: ids }
     }
     // Messages without a specific locator point at the integrity rule's evidence.
-    return { key, text, kind: 'other', sources: [...flagged] }
+    return { key, text, kind: 'other', tag: 'Check', sources: [...flagged] }
   })
+}
+
+export const issueDetails = (version: Version) => {
+  const details = version.result.issues_detail
+  return details && details.length === version.result.issues.length ? details : undefined
+}
+
+// Map each engine issue to the evidence it concerns so the officer can act on it.
+export function openItems(item: Case, version: Version, pending: Set<string>): OpenItem[] {
+  const details = issueDetails(version)
+  const items = details ? detailItems(details, pending) : legacyItems(item, version, pending)
   // Scans that no engine message mentions still need an officer check.
   const covered = new Set(items.flatMap((i) => (i.kind === 'scan' ? i.sources : [])))
   for (const source of pending)
     if (!covered.has(source))
-      items.push({ key: 'scan:' + source, text: 'Verify a scanned amount against the page.', kind: 'scan', sources: [source] })
+      items.push({
+        key: 'scan:' + source,
+        text: 'Verify a scanned amount against the page.',
+        kind: 'scan',
+        tag: 'Scan',
+        sources: [source],
+      })
   return items
+}
+
+// Balance discrepancies for the integrity rule: from the engine when it gives
+// them, otherwise rebuilt from the statement for older stored cases.
+export function discrepanciesFor(item: Case, version: Version, items: OpenItem[]) {
+  if (issueDetails(version)) return items.flatMap((i) => (i.discrepancy ? [i.discrepancy] : []))
+  const rule = integrityRule(version.result.rules)
+  return reconcile(item, new Set(rule && rule.status !== 'pass' ? rule.sources : []))
 }
 
 export type RowFlag = { discrepancy?: Discrepancy; review?: boolean; scan?: boolean }

@@ -34,12 +34,12 @@ import { DecisionRecord, title } from './DecisionPanel'
 import {
   type Discrepancy,
   counts,
+  discrepanciesFor,
   flaggedSources,
   integrityRule,
   isProvisional,
   openItems,
   pendingScans,
-  reconcile,
   rowFlags,
 } from './review'
 import './workspace.css'
@@ -135,10 +135,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
   const items = useMemo(() => openItems(item, version, pending), [item, version, pending])
   const flags = useMemo(() => rowFlags(items), [items])
   const integrity = integrityRule(version.result.rules)
-  const discrepancies = useMemo(
-    () => reconcile(item, new Set(integrity && integrity.status !== 'pass' ? integrity.sources : [])),
-    [item, integrity],
-  )
+  const discrepancies = useMemo(() => discrepanciesFor(item, version, items), [item, version, items])
   const { terms } = item
   const { result } = version
   const tally = counts(result.rules)
