@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, FlaskConical, RefreshCw } from 'lucide-react'
-import { api, type Case, type Health, type Sample } from './api'
+import { api, type Case, type CasePreview, type Health, type Sample } from './api'
 import { Loading, Alert } from './shared'
 import Queue from './Queue'
 import Upload from './Upload'
@@ -12,7 +12,7 @@ const screen = () => location.hash.match(/^#\/cases\/([\w-]+)$/)?.[1] || ''
 
 function App() {
   const [id, setId] = useState(screen)
-  const [cases, setCases] = useState<Case[]>([])
+  const [cases, setCases] = useState<CasePreview[]>([])
   const [samples, setSamples] = useState<Sample[]>([])
   const [item, setItem] = useState<Case>()
   const [upload, setUpload] = useState<Sample | null>()
@@ -48,7 +48,7 @@ function App() {
             document.title = data.name + ' · CreditLens'
           }
         } else {
-          const [records, examples] = await Promise.all([api<Case[]>('/cases'), api<Sample[]>('/samples')])
+          const [records, examples] = await Promise.all([api<CasePreview[]>('/cases'), api<Sample[]>('/samples')])
           if (active) {
             setCases(records)
             setSamples(examples)

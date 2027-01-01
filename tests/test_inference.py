@@ -109,3 +109,30 @@ def test_multimodal_routes_to_gemini():
         ]
         == "gemini"
     )
+
+
+def test_slip_task_contains_only_financial_evidence():
+    slip = {
+        "records": [{
+            "kind": "slip",
+            "sources": {"applicant": "staff", "gross": "gross", "net": "net"},
+        }],
+        "spans": [
+            {"id": "staff", "text": "Staff ID: 6789"},
+            {"id": "gross", "text": "Gross pay: 30000"},
+            {"id": "net", "text": "Net pay: 27000"},
+        ],
+    }
+    payload, _, fields = task([slip])
+    assert payload["slips"] == {
+        "s0": {"f0": "Gross pay: #", "f1": "Net pay: #"}
+    }
+    assert fields == {"f0": "gross", "f1": "net"}
+
+
+def test_duplicate_source_key_is_invalid():
+    with pytest.raises(ValueError, match="Duplicate model response key"):
+        decode(
+            '{"labels":{"t0":"other","t0":"emi"},"net":{"s0":"f0"}}',
+            *task(docs),
+        )

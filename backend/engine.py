@@ -198,7 +198,7 @@ def _contradiction(row, label):
     return False
 
 
-def _statement(record, start, end, labels, evidence):
+def _statement(record, start, end, labels, evidence, *, core, since):
     month = record["month"]
     refs = record["sources"]
     if record["start"] != start.isoformat() or record["end"] != end.isoformat():
@@ -212,7 +212,10 @@ def _statement(record, start, end, labels, evidence):
             refs.get("opening"),
         )
     changes = defaultdict(Decimal)
-    evidence.refs["bank"].extend(refs.values())
+    if core:
+        evidence.refs["bank"].extend(refs.values())
+    if end >= since:
+        evidence.refs["window"].extend(refs.values())
     last_day = start
     salaries, installments = [], []
     for row in record["rows"]:
@@ -226,6 +229,10 @@ def _statement(record, start, end, labels, evidence):
             evidence.flag(f"Duplicate transaction source on {day}.", source)
             return
         evidence.refs["rows"].append(source)
+        if core:
+            evidence.refs["core_rows"].append(source)
+        if day >= since:
+            evidence.refs["window"].append(source)
         amount = _money(row["amount"])
         changes[day] += amount
         running += amount
@@ -247,11 +254,13 @@ def _statement(record, start, end, labels, evidence):
             evidence.unresolved.add(day)
         elif label == "salary":
             salaries.append(amount)
-            evidence.refs["salary"].append(source)
+            if core:
+                evidence.refs["salary"].append(source)
         elif label == "emi":
             installments.append(-amount)
-            evidence.refs["emi"].append(source)
-        elif label == "bounce":
+            if core:
+                evidence.refs["emi"].append(source)
+        elif label == "bounce" and day >= since:
             evidence.returns.append(day)
             evidence.refs["bounce"].append(source)
     if running != _money(record["closing"]):
@@ -316,7 +325,10 @@ def _collect(documents, periods, labels, name, since, as_of):
                     and statement["start"] == since.isoformat()
                 ):
                     start = since
-                _statement(statement, start, end, labels, evidence)
+                _statement(
+                    statement, start, end, labels, evidence,
+                    core=month in periods, since=since,
+                )
                 if month not in periods:
                     evidence.salaries.pop(month, None)
                     evidence.installments.pop(month, None)
@@ -417,16 +429,17 @@ def assess(
     since = as_of - timedelta(days=window)
     ev = _collect(documents, periods, labels, terms.get("name"), since, as_of)
     refs = ev.refs
-    bank_refs = refs["bank"] + refs["rows"]
+    bank_refs = refs["bank"] + refs["core_rows"]
     income = median(ev.slips.values()) if len(ev.slips) == needed else None
     period_days = [v for d, v in ev.days.items() if d.isoformat()[:7] in periods]
     full = len(ev.salaries) == needed
+    core_uncertain = any(d.isoformat()[:7] in periods for d in ev.unresolved)
     average = sum(period_days) / len(period_days) if full else None
     complete_months = len(ev.slips.keys() & ev.salaries.keys())
 
     # A partial bank file cannot establish zero obligations or zero returns.
     existing = None
-    if full and not ev.unresolved:
+    if full and not core_uncertain:
         patterns = list(ev.installments.values())
         if all(series == patterns[0] for series in patterns):
             existing = sum(patterns[0], ZERO)
@@ -446,7 +459,7 @@ def assess(
 
     regular = mismatch = None
     frequency = policy["POL-007"]["credits_per_month"]
-    if full and not ev.unresolved:
+    if full and not core_uncertain:
         regular = all(len(credits) == frequency for credits in ev.salaries.values())
         if regular and income is not None:
             mismatch = max(
@@ -482,7 +495,7 @@ def assess(
             bounces,
             "count",
             f"Returned payments from {since} through {as_of - timedelta(days=1)}.",
-            refs["bounce"] or bank_refs,
+            refs["bounce"] or refs["window"],
         ),
         "proposed_emi": _fact(
             proposed,

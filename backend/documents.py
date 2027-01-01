@@ -7,11 +7,25 @@ import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
+from time import monotonic
 
 import pymupdf as pdf
 
 
-def _ocr(page):
+class DocumentTimeout(ValueError):
+    """An upload exceeded its shared document extraction time budget."""
+
+
+def _remaining(deadline):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise DocumentTimeout(
+            "Document processing took too long. Upload fewer scans or use text PDFs."
+        )
+    return remaining
+
+
+def _ocr(page, deadline):
     command = os.environ.get("TESSERACT_CMD") or "tesseract"
     args = [command]
     if os.name == "nt" and Path(command).name.lower() in {"wsl", "wsl.exe"}:
@@ -19,14 +33,21 @@ def _ocr(page):
     if page.rect.get_area() * (240 / 72) ** 2 > 12_000_000:
         raise ValueError("Page exceeds the OCR rendering limit.")
     pix = page.get_pixmap(dpi=240, colorspace=pdf.csGRAY)
+    content = pix.tobytes("png")
     try:
         output = subprocess.run(
             [*args, "stdin", "stdout", "-l", "eng+hin", "--psm", "6", "tsv"],
-            input=pix.tobytes("png"),
+            input=content,
             capture_output=True,
-            timeout=25,
+            timeout=min(25, _remaining(deadline)) if deadline is not None else 25,
             check=True,
         ).stdout.decode("utf8")
+    except subprocess.TimeoutExpired as exc:
+        if deadline is not None:
+            raise DocumentTimeout(
+                "Document processing took too long. Upload fewer scans or use text PDFs."
+            ) from exc
+        raise ValueError("OCR timed out. Try a text PDF.") from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError(
             "OCR unavailable or timed out. Check Tesseract and the English and Hindi language packs."
@@ -43,11 +64,11 @@ def _ocr(page):
     return words, pix.width, pix.height
 
 
-def _spans(page, doc_id):
+def _spans(page, doc_id, deadline):
     raw = page.get_text("words")
     scanned = not raw
     if scanned:
-        words, width, height = _ocr(page)
+        words, width, height = _ocr(page, deadline)
     else:
         words = [
             (pdf.Rect(word[:4]) * page.rotation_matrix, word[4], 1.0) for word in raw
@@ -215,7 +236,7 @@ def _record(spans, record_id):
     )
 
 
-def extract(content: bytes, doc_id: str, filename: str) -> dict:
+def extract(content: bytes, doc_id: str, filename: str, *, deadline=None) -> dict:
     """Return linked records and page warnings. A failed page never yields partial rows."""
     if not content.startswith(b"%PDF-"):
         raise ValueError("Expected a PDF file.")
@@ -236,9 +257,13 @@ def extract(content: bytes, doc_id: str, filename: str) -> dict:
         }
         for page in doc:
             try:
-                spans = _spans(page, doc_id)
+                if deadline is not None:
+                    _remaining(deadline)
+                spans = _spans(page, doc_id, deadline)
                 result["spans"].extend(spans)
                 result["records"].append(_record(spans, f"{doc_id}:p{page.number + 1}"))
+            except DocumentTimeout:
+                raise
             except ValueError as exc:
                 result["warnings"].append(f"{filename}, page {page.number + 1}: {exc}")
             except RuntimeError:

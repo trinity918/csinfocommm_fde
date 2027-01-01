@@ -194,12 +194,20 @@ def create_app(folder=None, router=None, password=None):
 
     @app.get("/api/cases")
     def queue():
+        # Project the queue fields in SQLite. Full evidence and history belong
+        # to the single-case route, where the reviewer actually needs them.
+        data = cases.c.data
+        query = sa.select(
+            cases.c.id,
+            sa.func.json_extract(data, "$.name").label("name"),
+            sa.func.json_extract(data, "$.created_at").label("created_at"),
+            sa.func.json_extract(data, "$.terms", type_=sa.JSON()).label("terms"),
+            sa.func.json_extract(data, "$.versions[#-1].result.decision").label(
+                "decision"
+            ),
+        ).order_by(sa.desc("created_at"), cases.c.id)
         with db.connect() as conn:
-            return sorted(
-                conn.scalars(sa.select(cases.c.data)),
-                key=lambda c: c["created_at"],
-                reverse=True,
-            )
+            return [dict(row) for row in conn.execute(query).mappings()]
 
     @app.get("/api/cases/{cid}")
     def get_case(cid: str):

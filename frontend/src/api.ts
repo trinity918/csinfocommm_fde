@@ -56,6 +56,9 @@ export type Case = {
   documents: Doc[]
   versions: Version[]
 }
+export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> & {
+  decision: Assessment['decision']
+}
 export type Health = { status: string; providers: string[] }
 
 async function request(path: string, init?: RequestInit) {
@@ -110,7 +113,12 @@ export const valueOf = (fact: Fact) =>
       ? money(fact.value)
       : String(fact.value) + (fact.unit === '%' ? '%' : '')
 export const prettyDate = (date: string) =>
-  new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(date).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 export const fieldName = (key: string) =>
   (
     ({

@@ -7,6 +7,7 @@ import pymupdf
 import pytest
 
 from backend.documents import extract
+from backend.pipeline import read_files
 from data.generate import generate
 
 
@@ -138,6 +139,17 @@ def test_missing_ocr_is_explicit_and_other_pages_survive(samples, monkeypatch):
     doc = read(samples / "C12" / "salary.pdf")
     assert len(doc["records"]) == 2
     assert "page 3" in doc["warnings"][0] and "OCR unavailable" in doc["warnings"][0]
+
+
+def test_upload_shares_one_extraction_deadline_across_pdfs(samples, monkeypatch):
+    clock = iter((0, 19, 20, 21, 25))
+    monkeypatch.setattr("backend.pipeline.monotonic", lambda: next(clock))
+    monkeypatch.setattr("backend.documents.monotonic", lambda: next(clock))
+    folder = samples / "C01"
+    with pytest.raises(ValueError, match="Upload fewer scans"):
+        read_files(
+            [(name, (folder / name).read_bytes()) for name in ("salary.pdf", "statement.pdf")]
+        )
 
 
 @pytest.mark.skipif(

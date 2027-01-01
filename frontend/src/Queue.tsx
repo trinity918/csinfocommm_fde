@@ -1,23 +1,23 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, FileText, Plus, Search } from 'lucide-react'
-import { type Case, type Sample, latest, money, prettyDate } from './api'
+import { type CasePreview, type Sample, money, prettyDate } from './api'
 import { Decision } from './shared'
 
 type Sort = 'name' | 'amount' | 'tenor' | 'date'
-type QueueProps = { cases: Case[]; samples: Sample[]; start: (sample: Sample | null) => void }
+type QueueProps = { cases: CasePreview[]; samples: Sample[]; start: (sample: Sample | null) => void }
 export default function Queue({ cases, samples, start }: QueueProps) {
   const [showSamples, setShowSamples] = useState(!cases.length && !!samples.length)
   const [filter, setFilter] = useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('date')
   const [direction, setDirection] = useState(-1)
-  const list: (Case | Sample)[] = showSamples ? samples : cases
+  const list: (CasePreview | Sample)[] = showSamples ? samples : cases
   const filtered = list.filter(
     (item) =>
       (item.id + ' ' + item.name).toLowerCase().includes(query.toLowerCase().trim()) &&
-      (showSamples || !filter || ('versions' in item && latest(item).result.decision === filter)),
+      (showSamples || !filter || ('decision' in item && item.decision === filter)),
   )
-  function compare(a: Case | Sample, b: Case | Sample) {
+  function compare(a: CasePreview | Sample, b: CasePreview | Sample) {
     switch (sort) {
       case 'name':
         return a.name.localeCompare(b.name)
@@ -122,7 +122,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
             {filtered
               .sort((a, b) => compare(a, b) * direction)
               .map((item) => {
-                const isCase = 'versions' in item
+                const isCase = 'decision' in item
                 const target = '#/cases/' + encodeURIComponent(item.id)
                 return (
                   <tr
@@ -141,7 +141,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                     <td className="date">{prettyDate(item.terms.application_date)}</td>
                     <td className="outcome">
                       {isCase ? (
-                        <Decision value={latest(item).result.decision} />
+                        <Decision value={item.decision} />
                       ) : (
                         <span className="inline muted">
                           <FileText size={15} />

@@ -2,6 +2,7 @@
 
 import hashlib
 import threading
+from time import monotonic
 
 import pymupdf
 
@@ -10,11 +11,13 @@ from .engine import assess
 
 # MuPDF's shared context cannot be used concurrently across threads.
 pdf_lock = threading.Lock()
+EXTRACTION_SECONDS = 25
 
 
 def read_files(files):
     docs, images, seen = [], [], set()
     with pdf_lock:
+        deadline = monotonic() + EXTRACTION_SECONDS
         for n, (name, content) in enumerate(files):
             digest = hashlib.sha256(content).hexdigest()
             if digest in seen:
@@ -26,7 +29,7 @@ def read_files(files):
                 with pymupdf.open(stream=content, filetype="pdf") as pdf:
                     if pdf.needs_pass or not 1 <= len(pdf) <= 12:
                         raise ValueError("Expected 1–12 unencrypted pages per PDF.")
-                    doc = extract(content, f"d{n}", name)
+                    doc = extract(content, f"d{n}", name, deadline=deadline)
                     doc.update(verified=[], sha256=digest)
                     for page in pdf:
                         spans = [

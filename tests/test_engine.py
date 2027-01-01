@@ -251,6 +251,16 @@ def test_supplemental_statement_updates_window_only(case):
     assert result["decision"] == "Approve"
     assert result["facts"]["average_balance"]["value"] == 5815.22
     assert result["facts"]["bounces"]["value"] == 1
+    assert result["facts"]["bounces"]["sources"] == ["new"]
+    for key in ("average_balance", "existing_emi", "mismatch_pct"):
+        assert not {"new", "start", "end"}.intersection(result["facts"][key]["sources"])
+    labels["new"] = "uncertain"
+    referred = assess(*case)
+    assert referred["decision"] == "Refer"
+    assert referred["facts"]["bounces"]["value"] is None
+    assert referred["facts"]["bounces"]["sources"][-1] == "new"
+    assert referred["facts"]["existing_emi"] == result["facts"]["existing_emi"]
+    assert referred["facts"]["mismatch_pct"] == result["facts"]["mismatch_pct"]
 
 
 def test_unrounded_ratio_changes_decision(case):
@@ -294,6 +304,26 @@ def test_short_quarter_requires_one_prior_day(case):
     result = assess(*case)
     assert result["decision"] == "Approve"
     assert result["facts"]["bounces"]["value"] == 1
+
+
+def test_return_sources_obey_ninety_day_boundary(case):
+    documents, labels, _ = case
+    july = documents[0]["records"][1]
+    labels.update({"old-return": "bounce", "old-reversal": "refund"})
+    documents[0]["spans"].extend({"id": key} for key in ("old-return", "old-reversal"))
+    july["rows"][:0] = [
+        {"id": "old-return", "date": "2026-07-02", "amount": -100, "balance": 4900},
+        {"id": "old-reversal", "date": "2026-07-02", "amount": 100, "balance": 5000},
+    ]
+    result = assess(*case)
+    assert result["facts"]["bounces"]["value"] == 0
+    assert "old-return" not in result["facts"]["bounces"]["sources"]
+    assert "old-return" in result["facts"]["average_balance"]["sources"]
+    for row in july["rows"][:2]:
+        row["date"] = "2026-07-03"
+    result = assess(*case)
+    assert result["facts"]["bounces"]["value"] == 1
+    assert result["facts"]["bounces"]["sources"] == ["old-return"]
 
 
 ROOT = Path(__file__).resolve().parents[1]

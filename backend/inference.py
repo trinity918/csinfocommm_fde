@@ -89,7 +89,10 @@ def task(documents):
                 refs[k] = row["id"]
             if record["kind"] == "slip":
                 sid = f"s{len(slips)}"
-                source_ids = set(record["sources"].values())
+                source_ids = {
+                    record["sources"].get(name)
+                    for name in ("gross", "deductions", "net")
+                }
                 candidates = {}
                 for span in doc["spans"]:
                     if (
@@ -108,8 +111,17 @@ def task(documents):
     return {"transactions": rows, "slips": slips}, refs, fields
 
 
+def _unique_keys(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError("Duplicate model response key")
+        result[key] = value
+    return result
+
+
 def decode(raw, payload, refs, fields):
-    obj = json.loads(raw)
+    obj = json.loads(raw, object_pairs_hook=_unique_keys)
     labels, net = obj["labels"], obj["net"]
     if (
         set(obj) != {"labels", "net"}
@@ -257,10 +269,10 @@ class Router:
                             latency_ms=round((time.monotonic() - start) * 1000),
                             fallback=failures,
                         )
-                        with self.lock:
-                            if len(self.cache) >= 128:
-                                self.cache.pop(next(iter(self.cache)))
-                            if cache:
+                        if cache:
+                            with self.lock:
+                                if len(self.cache) >= 128:
+                                    self.cache.pop(next(iter(self.cache)))
                                 self.cache[key] = result
                         return result
                     except httpx.HTTPStatusError as exc:

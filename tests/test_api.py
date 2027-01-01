@@ -99,6 +99,10 @@ def test_persist_and_replay_with_cloud(samples, tmp_path):
     )
     updated = client.post(path + "/corrections", json=edit)
     assert updated.json()["versions"][-1]["result"]["decision"] == "Refer"
+    assert client.get("/api/cases").json() == [{
+        **{key: case[key] for key in ("id", "name", "created_at", "terms")},
+        "decision": "Refer",
+    }]
     assert client.post(path + "/corrections", json=edit).status_code == 409
     restore = {
         **edit,
