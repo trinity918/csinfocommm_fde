@@ -3,6 +3,7 @@
 import base64
 import hmac
 import json
+import logging
 import os
 import threading
 import time
@@ -19,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .engine import _money, assess, emi
-from .inference import LABELS, Router, Unavailable, configured
+from .inference import LABELS, Router, Unavailable, configured, env_limit
 from .pipeline import analyze, read_files
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,9 @@ try:
 except ImportError:  # the catalogue text is optional
     SCENARIOS = {}
 MONEY_FIELDS = ("gross", "deductions", "net", "opening", "closing")
+# Stored with every assessment version so a future reader can migrate old
+# cases. Versions saved before this field existed are schema 1.
+ASSESSMENT_SCHEMA = 2
 metadata = sa.MetaData()
 cases = sa.Table(
     "cases",
@@ -223,6 +227,7 @@ def apply_edit(case, edit):
     case["versions"].append(
         dict(
             number=edit.version + 1,
+            schema=ASSESSMENT_SCHEMA,
             created_at=now(),
             labels=labels,
             result=result,
@@ -246,8 +251,28 @@ def create_app(folder=None, router=None, password=None):
         raise RuntimeError(
             "Hosted service needs REVIEW_PASSWORD (16+ characters) and an inference key."
         )
+    # Public free-tier safeguards, configurable for local test runs.
+    uploads_per_minute = env_limit("UPLOAD_LIMIT_PER_MINUTE", 8, 1, 10000)
+    analyses_per_hour = env_limit("ANALYSES_PER_HOUR", 30, 1, 100000)
+    if not password:
+        logging.getLogger("creditlens").warning(
+            "REVIEW_PASSWORD is not set: the API is open to anyone who can reach it."
+        )
     app = FastAPI(title="CreditLens", docs_url=None, redoc_url=None, openapi_url=None)
     recent = deque()
+    analyses = deque()
+    analysis_lock = threading.Lock()
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception):
+        # Never send stack traces or exception text to the browser.
+        logging.getLogger("creditlens").error(
+            "Unhandled error on %s %s: %s", request.method, request.url.path,
+            type(exc).__name__,
+        )
+        return JSONResponse(
+            {"detail": "Unexpected server error. Nothing was changed."}, 500
+        )
     gate = threading.Lock()
 
     @app.middleware("http")
@@ -276,9 +301,13 @@ def create_app(folder=None, router=None, password=None):
                 t = time.monotonic()
                 while recent and recent[0] < t - 60:
                     recent.popleft()
-                if len(recent) >= 8:
+                if len(recent) >= uploads_per_minute:
                     return JSONResponse(
-                        {"detail": "Too many uploads. Retry in a minute."}, 429
+                        {
+                            "detail": f"Too many uploads (limit {uploads_per_minute} "
+                            "per minute). Retry in a minute."
+                        },
+                        429,
                     )
                 recent.append(t)
         response = await call_next(request)
@@ -286,8 +315,17 @@ def create_app(folder=None, router=None, password=None):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
+            "default-src 'self'; img-src 'self' blob: data:; style-src 'self' "
+            "'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'; "
+            "object-src 'none'; base-uri 'none'; form-action 'self'; "
+            "frame-ancestors 'none'"
         )
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=(), payment=()"
+        )
+        if request.headers.get("x-forwarded-proto") == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         if path.startswith("/api"):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -454,8 +492,20 @@ def create_app(folder=None, router=None, password=None):
             or any((f.size or 0) > 5_000_000 for f in uploads)
         ):
             raise HTTPException(413, "Limit 6 PDFs, 5 MB each and 15 MB total.")
+        with analysis_lock:
+            moment = time.monotonic()
+            while analyses and analyses[0] < moment - 3600:
+                analyses.popleft()
+            if len(analyses) >= analyses_per_hour:
+                raise HTTPException(
+                    429,
+                    f"Hourly analysis limit reached ({analyses_per_hour} per hour). "
+                    "Retry later.",
+                )
         if not gate.acquire(blocking=False):
             raise HTTPException(429, "A case is processing. Retry in a moment.")
+        with analysis_lock:
+            analyses.append(time.monotonic())
         try:
             terms = dict(
                 **values,
@@ -482,7 +532,15 @@ def create_app(folder=None, router=None, password=None):
             created_at=created,
             terms=terms,
             documents=docs,
-            versions=[dict(number=1, created_at=created, correction=None, **outcome)],
+            versions=[
+                dict(
+                    number=1,
+                    schema=ASSESSMENT_SCHEMA,
+                    created_at=created,
+                    correction=None,
+                    **outcome,
+                )
+            ],
         )
         with db.begin() as conn:
             conn.execute(cases.insert().values(id=cid, data=case, revision=1))

@@ -140,6 +140,16 @@ class Provider:
             raise ValueError("Unsupported provider or model identifier")
 
 
+def env_limit(name, default, low, high):
+    """An integer limit from the environment, refusing nonsense at startup."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    if not raw.isdigit() or not low <= int(raw) <= high:
+        raise ValueError(f"{name} must be a whole number from {low} to {high}")
+    return int(raw)
+
+
 def configured():
     primary = os.getenv("PRIMARY_PROVIDER", "groq")
     if primary not in DEFAULTS:
@@ -349,6 +359,9 @@ class Router:
         self.cache = {}
         self.calls = {p.name: deque() for p in providers}
         self.cooldown = {}
+        # Per-process provider call ceilings. Defaults sit below free-tier limits.
+        self.per_minute = env_limit("INFERENCE_CALLS_PER_MINUTE", 5, 1, 1000)
+        self.per_day = env_limit("INFERENCE_CALLS_PER_DAY", 80, 1, 100000)
 
     def allow(self, p):
         with self.lock:
@@ -358,8 +371,8 @@ class Router:
                 q.popleft()
             if (
                 now < self.cooldown.get(p.name, 0)
-                or len(q) >= 80
-                or sum(t > now - 60 for t in q) >= 5
+                or len(q) >= self.per_day
+                or sum(t > now - 60 for t in q) >= self.per_minute
             ):
                 return False
             q.append(now)
