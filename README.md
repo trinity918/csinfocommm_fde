@@ -58,8 +58,11 @@ npm run test:e2e
 | Groq GPT-OSS 20B | 6 / 6 | 87 / 87 | 1.00 | 1.30 s | 3,299 / 1,607 |
 | Gemini 3.1 Flash-Lite | 6 / 6 | 87 / 87 | 1.00 | 3.66 s | 2,670 / 1,117 |
 | Groq GPT-OSS 120B | 6 / 6 | 87 / 87 | 1.00 | 1.22 s | 3,299 / 1,743 |
+| Qwen 2.5 1.5B, CPU only | 1 / 6 | 26 / 87 | 0.346 | 27.73 s | 984 / 307 |
 
-All three cloud runs matched 36 financial fields and 18 net-pay source lines. The [evaluation reports](evaluation/) include per-class precision and recall, timings, and token usage. These runs fit within free quotas. The local Docker service used 155–169 MiB at idle in two test runs. The image reported 215 MB of registry content.
+All three cloud runs matched 36 financial fields and 18 net-pay source lines. The 1.5B decoder failed source validation on four cases. Its two accepted outputs include a false Reject from mislabeled returned payments. The table shows token usage and median latency for completed cases. The [evaluation reports](evaluation/) include per-class precision and recall, rejected responses, timings, and token usage.
+
+Cloud runs fit within free quotas. The local Docker service used 155–169 MiB at idle in two test runs. The image reported 215 MB of registry content. The separate CPU benchmark used approximately 2 GiB RSS while generating responses.
 
 ## Limits
 

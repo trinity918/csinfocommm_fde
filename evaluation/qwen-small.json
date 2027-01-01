@@ -1,0 +1,229 @@
+{
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "threads": 5,
+  "started_utc": "2027-01-01T13:05:29+00:00",
+  "truth_sha256": "5a2df205794fbd4b4939f36ddcf71eb8dc8c5a48a26b65662efd5320b1f4ff16",
+  "mode": "CPU, text only, JSON object mode. Case timings and token counts include rejected outputs.",
+  "completed": 2,
+  "failures": 4,
+  "decisions": {
+    "correct": 1,
+    "total": 6,
+    "accuracy": 0.1667
+  },
+  "facts": {
+    "correct": 11,
+    "total": 36,
+    "accuracy": 0.3056
+  },
+  "by_field": {
+    "income": {
+      "correct": 2,
+      "total": 6,
+      "accuracy": 0.3333
+    },
+    "existing_emi": {
+      "correct": 2,
+      "total": 6,
+      "accuracy": 0.3333
+    },
+    "average_balance": {
+      "correct": 2,
+      "total": 6,
+      "accuracy": 0.3333
+    },
+    "bounces": {
+      "correct": 1,
+      "total": 6,
+      "accuracy": 0.1667
+    },
+    "proposed_emi": {
+      "correct": 2,
+      "total": 6,
+      "accuracy": 0.3333
+    },
+    "foir": {
+      "correct": 2,
+      "total": 6,
+      "accuracy": 0.3333
+    }
+  },
+  "net_evidence": {
+    "correct": 6,
+    "total": 18,
+    "accuracy": 0.3333
+  },
+  "transaction_labels": {
+    "correct": 26,
+    "total": 87,
+    "accuracy": 0.2989
+  },
+  "macro_f1_supported_classes": 0.3458,
+  "by_class": {
+    "bonus": {
+      "support": 1,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "bounce": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 0.3333,
+      "recall": 0.3333,
+      "f1": 0.3333
+    },
+    "emi": {
+      "support": 17,
+      "predicted": 6,
+      "precision": 1.0,
+      "recall": 0.3529,
+      "f1": 0.5217
+    },
+    "other": {
+      "support": 28,
+      "predicted": 6,
+      "precision": 1.0,
+      "recall": 0.2143,
+      "f1": 0.3529
+    },
+    "refund": {
+      "support": 1,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "salary": {
+      "support": 17,
+      "predicted": 6,
+      "precision": 1.0,
+      "recall": 0.3529,
+      "f1": 0.5217
+    },
+    "subscription": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 0.6667,
+      "recall": 0.6667,
+      "f1": 0.6667
+    },
+    "transfer": {
+      "support": 17,
+      "predicted": 10,
+      "precision": 0.5,
+      "recall": 0.2941,
+      "f1": 0.3704
+    }
+  },
+  "median_inference_ms": 27726.5,
+  "input_tokens": 984,
+  "output_tokens": 307,
+  "cases": {
+    "C07": {
+      "error": "Structured output failed evidence validation.",
+      "latency_ms": 30596,
+      "input_tokens": 500,
+      "output_tokens": 121,
+      "elapsed_ms": 30687,
+      "expected": "Reject",
+      "correct_net_lines": 0
+    },
+    "C08": {
+      "error": "Structured output failed evidence validation.",
+      "latency_ms": 19916,
+      "input_tokens": 399,
+      "output_tokens": 73,
+      "elapsed_ms": 19951,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "C09": {
+      "error": "Structured output failed evidence validation.",
+      "latency_ms": 20636,
+      "input_tokens": 471,
+      "output_tokens": 109,
+      "elapsed_ms": 20681,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "C10": {
+      "error": "Structured output failed evidence validation.",
+      "latency_ms": 33328,
+      "input_tokens": 381,
+      "output_tokens": 169,
+      "elapsed_ms": 33367,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "C11": {
+      "decision": "Reject",
+      "latency_ms": 30635,
+      "input_tokens": 497,
+      "output_tokens": 204,
+      "attempt_errors": [],
+      "issues": [],
+      "elapsed_ms": 30680,
+      "expected": "Approve",
+      "wrong_rows": {
+        "4": [
+          "other",
+          "transfer"
+        ],
+        "11": [
+          "other",
+          "subscription"
+        ],
+        "12": [
+          "subscription",
+          "bounce"
+        ],
+        "17": [
+          "other",
+          "transfer"
+        ],
+        "19": [
+          "transfer",
+          "bounce"
+        ]
+      },
+      "wrong_fields": {
+        "bounces": [
+          1,
+          3
+        ]
+      },
+      "correct_net_lines": 3
+    },
+    "C12": {
+      "decision": "Refer",
+      "latency_ms": 24818,
+      "input_tokens": 487,
+      "output_tokens": 103,
+      "attempt_errors": [],
+      "issues": [
+        "Verify scanned gross for 2026-09 against the page.",
+        "Verify scanned deductions for 2026-09 against the page.",
+        "Verify scanned net for 2026-09 against the page."
+      ],
+      "elapsed_ms": 25746,
+      "expected": "Refer",
+      "wrong_rows": {
+        "4": [
+          "other",
+          "transfer"
+        ],
+        "9": [
+          "other",
+          "transfer"
+        ],
+        "14": [
+          "other",
+          "transfer"
+        ]
+      },
+      "correct_net_lines": 3
+    }
+  }
+}
