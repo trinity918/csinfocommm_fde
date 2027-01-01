@@ -1,0 +1,390 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "dataset": "C:\\Users\\Shreesh\\AppData\\Local\\Temp\\claude\\53dfc6eb902d4ef0\\2d730a7c-5039-4623-8135-583605836e41\\scratchpad\\holdout2\\set",
+  "split": "all",
+  "started_utc": "2027-01-01T20:22:42+00:00",
+  "git_commit": "f4d7f5726175212303ef80df7ee3b6a13bc61b4f",
+  "git_dirty": false,
+  "truth_sha256": "5f1c5e5920cc9798fb24fe3436749cd00ce7c576d0db9b684742bf492eaf9606",
+  "mode": "Text only, no cache or provider fallback. Token counts cover successful responses only.",
+  "estimated_free_tier_cost_inr": 0,
+  "scoring": "All assigned cases count. Missing predictions score zero. Row and field errors are [expected, observed], rows start at 1.",
+  "completed": 11,
+  "failures": 0,
+  "decisions": {
+    "correct": 11,
+    "total": 11,
+    "accuracy": 1.0
+  },
+  "decision_confusion": {
+    "Approve -> Approve": 3,
+    "Refer -> Refer": 4,
+    "Reject -> Reject": 3,
+    "UploadRejected -> UploadRejected": 1
+  },
+  "rule_status": {
+    "correct": 90,
+    "total": 90,
+    "accuracy": 1.0
+  },
+  "issue_presence": {
+    "correct": 11,
+    "total": 11,
+    "accuracy": 1.0
+  },
+  "facts": {
+    "correct": 60,
+    "total": 60,
+    "accuracy": 1.0
+  },
+  "by_field": {
+    "income": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "existing_emi": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "average_balance": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "bounces": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "proposed_emi": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "foir": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    }
+  },
+  "net_evidence": {
+    "correct": 30,
+    "total": 30,
+    "accuracy": 1.0
+  },
+  "transaction_labels": {
+    "correct": 214,
+    "total": 214,
+    "accuracy": 1.0
+  },
+  "macro_f1_supported_classes": 1.0,
+  "by_class": {
+    "bonus": {
+      "support": 1,
+      "predicted": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "bounce": {
+      "support": 5,
+      "predicted": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "emi": {
+      "support": 34,
+      "predicted": 34,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "other": {
+      "support": 139,
+      "predicted": 139,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "salary": {
+      "support": 32,
+      "predicted": 32,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "subscription": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "median_inference_ms": 2242.0,
+  "input_tokens": 5865,
+  "output_tokens": 3008,
+  "cases": {
+    "HB01": {
+      "decision": "Approve",
+      "latency_ms": 2891,
+      "input_tokens": 689,
+      "output_tokens": 322,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2992,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "HB02": {
+      "decision": "Reject",
+      "latency_ms": 1969,
+      "input_tokens": 587,
+      "output_tokens": 280,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "fail",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2038,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "HB03": {
+      "decision": "Refer",
+      "latency_ms": 1828,
+      "input_tokens": 592,
+      "output_tokens": 263,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "unknown",
+        "POL-006": "pass",
+        "POL-007": "fail",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1903,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "HB04": {
+      "decision": "Reject",
+      "latency_ms": 1891,
+      "input_tokens": 621,
+      "output_tokens": 275,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "fail",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2023,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "HB05": {
+      "decision": "Approve",
+      "latency_ms": 2781,
+      "input_tokens": 642,
+      "output_tokens": 414,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2853,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "HB06": {
+      "decision": "Refer",
+      "latency_ms": 2203,
+      "input_tokens": 581,
+      "output_tokens": 258,
+      "attempt_errors": [],
+      "issues": [
+        "Applicant names differ across the supplied evidence."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2299,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "HB07": {
+      "decision": "Reject",
+      "latency_ms": 3015,
+      "input_tokens": 390,
+      "output_tokens": 192,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "fail",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 3538,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "HB08": {
+      "decision": "Refer",
+      "latency_ms": 1828,
+      "input_tokens": 575,
+      "output_tokens": 365,
+      "attempt_errors": [],
+      "issues": [
+        "Gross less deductions does not match net pay for 2026-11."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1880,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "HB09": {
+      "decision": "Refer",
+      "latency_ms": 2281,
+      "input_tokens": 536,
+      "output_tokens": 355,
+      "attempt_errors": [],
+      "issues": [
+        "Unexpected document or period 2026-08."
+      ],
+      "rules": {
+        "POL-001": "unknown",
+        "POL-002": "unknown",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "unknown",
+        "POL-006": "fail",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2336,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "HB10": {
+      "decision": "Approve",
+      "latency_ms": 2985,
+      "input_tokens": 652,
+      "output_tokens": 284,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 3244,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "HB11": {
+      "decision": "UploadRejected",
+      "issues": [
+        "Provide an unencrypted PDF with 1–12 pages."
+      ],
+      "rules": {},
+      "attempt_errors": [],
+      "elapsed_ms": 59,
+      "expected": "UploadRejected",
+      "correct_net_lines": 0
+    }
+  }
+}

@@ -1,0 +1,298 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "dataset": "data/samples",
+  "split": "test",
+  "started_utc": "2027-01-01T20:25:48+00:00",
+  "git_commit": "f4d7f5726175212303ef80df7ee3b6a13bc61b4f",
+  "git_dirty": false,
+  "truth_sha256": "748ec92a9b02a09763e5c2ef41dce5d548ce891906afcabc6d48c315bddacd30",
+  "mode": "Text only, no cache or provider fallback. Token counts cover successful responses only.",
+  "estimated_free_tier_cost_inr": 0,
+  "scoring": "All assigned cases count. Missing predictions score zero. Row and field errors are [expected, observed], rows start at 1.",
+  "completed": 6,
+  "failures": 0,
+  "decisions": {
+    "correct": 6,
+    "total": 6,
+    "accuracy": 1.0
+  },
+  "decision_confusion": {
+    "Approve -> Approve": 1,
+    "Refer -> Refer": 4,
+    "Reject -> Reject": 1
+  },
+  "rule_status": {
+    "correct": 0,
+    "total": 0,
+    "accuracy": 0
+  },
+  "issue_presence": {
+    "correct": 0,
+    "total": 0,
+    "accuracy": 0
+  },
+  "facts": {
+    "correct": 36,
+    "total": 36,
+    "accuracy": 1.0
+  },
+  "by_field": {
+    "income": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "existing_emi": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "average_balance": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "bounces": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "proposed_emi": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "foir": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    }
+  },
+  "net_evidence": {
+    "correct": 18,
+    "total": 18,
+    "accuracy": 1.0
+  },
+  "transaction_labels": {
+    "correct": 87,
+    "total": 87,
+    "accuracy": 1.0
+  },
+  "macro_f1_supported_classes": 1.0,
+  "by_class": {
+    "bonus": {
+      "support": 1,
+      "predicted": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "bounce": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "emi": {
+      "support": 17,
+      "predicted": 17,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "other": {
+      "support": 28,
+      "predicted": 28,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "refund": {
+      "support": 1,
+      "predicted": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "salary": {
+      "support": 17,
+      "predicted": 17,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "subscription": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "transfer": {
+      "support": 17,
+      "predicted": 17,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "median_inference_ms": 1593.5,
+  "input_tokens": 6992,
+  "output_tokens": 1527,
+  "cases": {
+    "C07": {
+      "decision": "Reject",
+      "latency_ms": 2094,
+      "input_tokens": 1327,
+      "output_tokens": 388,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "fail",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "elapsed_ms": 2189,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "C08": {
+      "decision": "Refer",
+      "latency_ms": 1484,
+      "input_tokens": 956,
+      "output_tokens": 170,
+      "attempt_errors": [],
+      "issues": [
+        "Statements do not cover 2026-07-04 through 2026-09-30, the 90-day return window before the application date."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "unknown",
+        "POL-003": "unknown",
+        "POL-004": "unknown",
+        "POL-005": "unknown",
+        "POL-006": "fail",
+        "POL-007": "unknown",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "elapsed_ms": 1557,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "C09": {
+      "decision": "Refer",
+      "latency_ms": 1265,
+      "input_tokens": 1235,
+      "output_tokens": 213,
+      "attempt_errors": [],
+      "issues": [
+        "Running balance on 2026-08-05 does not reconcile. Expected ₹57,400.00."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "elapsed_ms": 1425,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "C10": {
+      "decision": "Refer",
+      "latency_ms": 1703,
+      "input_tokens": 913,
+      "output_tokens": 163,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "fail",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "elapsed_ms": 1777,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "C11": {
+      "decision": "Approve",
+      "latency_ms": 1921,
+      "input_tokens": 1365,
+      "output_tokens": 394,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "elapsed_ms": 2010,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "C12": {
+      "decision": "Refer",
+      "latency_ms": 1312,
+      "input_tokens": 1196,
+      "output_tokens": 199,
+      "attempt_errors": [],
+      "issues": [
+        "Verify scanned gross for 2026-09 against the page.",
+        "Verify scanned deductions for 2026-09 against the page.",
+        "Verify scanned net for 2026-09 against the page."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "elapsed_ms": 2289,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    }
+  }
+}
