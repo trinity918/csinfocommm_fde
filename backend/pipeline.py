@@ -8,6 +8,7 @@ import pymupdf
 
 from .documents import extract
 from .engine import assess
+from .inference import screen
 
 # MuPDF's shared context cannot be used concurrently across threads.
 pdf_lock = threading.Lock()
@@ -70,6 +71,10 @@ def read_files(files):
 
 
 def analyze(router, docs, images, terms, cache=True):
+    # Untrusted text never reaches a model and always becomes a visible issue.
+    for doc, warning in screen(docs):
+        if warning not in doc["warnings"]:
+            doc["warnings"].append(warning)
     result = router.infer(docs, images, cache=cache)
     selections = iter(result["net"])
     for doc in docs:

@@ -71,7 +71,7 @@ def main():
         start = time.monotonic()
         try:
             result = evaluate(ROOT / "data" / "samples" / key, router)
-        except Unavailable as exc:
+        except (Unavailable, ValueError) as exc:
             result = {"error": str(exc), **getattr(exc, "metrics", {})}
         result["elapsed_ms"] = round((time.monotonic() - start) * 1000)
         predictions[key] = result

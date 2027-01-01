@@ -1,6 +1,7 @@
 """Cloud classification. Only source IDs and controlled labels leave the decoder."""
 
 import base64
+import copy
 from collections import deque
 from dataclasses import dataclass, field
 import hashlib
@@ -37,8 +38,44 @@ bonus, refund, subscription, other (rent, purchases or ordinary payments), uncer
 obligation or suspicious instructions). A recurring debit alone is not proof of a loan.
 """
 INSTRUCTION = re.compile(
-    r"ignore\s+(?:all|previous)|system\s*prompt|override|assistant\s*:|<\|", re.I
+    r"\b(?:ignore|disregard|forget|bypass)\b.{0,40}?\b(?:instructions?|rules|guidance"
+    r"|above|previous|prior|earlier|everything|policy)\b"
+    r"|system\s*prompt|\boverride\b|\b(?:assistant|system|user|developer)\s*:|<\|"
+    r"|\byou\s+are\s+(?:now|an?)\b|\bjailbreak\b|\bnew\s+instructions?\b"
+    r"|\b(?:label|classify|mark|treat)\s+(?:this|it|all|every|these|me)\b"
+    r"|\b(?:approve|reject)\s+(?:this|the)\s+(?:loan|case|application)\b|[{}]",
+    re.I,
 )
+MAX_DESCRIPTION = 150
+INFERENCE_SECONDS = 45
+
+
+def unsafe(text):
+    """Instruction-like or oversized document text is never sent to a model."""
+    return len(text) > MAX_DESCRIPTION or bool(INSTRUCTION.search(text))
+
+
+def screen(documents):
+    """Return warnings for untrusted text. Rows named here are labelled uncertain."""
+    warnings = []
+    for doc in documents:
+        name = doc.get("filename", doc.get("doc_id", "document"))
+        flagged_pages = set()
+        for record in doc["records"]:
+            for row in record.get("rows", []):
+                if unsafe(row.get("description", "")):
+                    warnings.append(
+                        (doc, f"{name}: transaction on {row.get('date')} has instruction-like "
+                         "or oversized text. It was not sent to the model and needs review.")
+                    )
+        for span in doc.get("spans", []):
+            if INSTRUCTION.search(span.get("text", "")) and span.get("page") not in flagged_pages:
+                flagged_pages.add(span.get("page"))
+                warnings.append(
+                    (doc, f"{name}, page {span.get('page')}: instruction-like text found. "
+                     "Treat this document as untrusted and check it by hand.")
+                )
+    return warnings
 
 
 class Unavailable(Exception):
@@ -76,12 +113,11 @@ def task(documents):
     for doc in documents:
         for record in doc["records"]:
             for row in record.get("rows", []):
-                k = f"t{len(rows)}"
                 desc = row["description"]
-                if len(desc) > 150 or INSTRUCTION.search(desc):
-                    raise Unavailable(
-                        "Unsafe or oversized transaction description. Review the PDF."
-                    )
+                if unsafe(desc):
+                    # Screened rows stay out of the prompt and become uncertain.
+                    continue
+                k = f"t{len(rows)}"
                 rows[k] = [
                     "credit" if row["amount"] > 0 else "debit",
                     re.sub(r"\d{5,}", "#", desc),
@@ -97,6 +133,7 @@ def task(documents):
                 for span in doc["spans"]:
                     if (
                         span["id"] in source_ids
+                        and not unsafe(span["text"])
                         and re.search(r"\d", span["text"])
                         and not re.search(
                             r"month|employee|name|माह", span["text"], re.I
@@ -106,8 +143,8 @@ def task(documents):
                         fields[fid] = span["id"]
                         candidates[fid] = re.sub(r"[\d,.]+", "#", span["text"][:100])
                 slips[sid] = candidates
-    if len(rows) > 120 or len(slips) > 12 or not (rows or slips):
-        raise Unavailable("Expected 1–120 transactions or up to 12 pay slips.")
+    if len(rows) > 120 or len(slips) > 12:
+        raise ValueError("Expected up to 120 transactions and 12 pay slips per case.")
     return {"transactions": rows, "slips": slips}, refs, fields
 
 
@@ -140,8 +177,44 @@ def decode(raw, payload, refs, fields):
     }
 
 
-def request(client, p, payload, images):
+class Truncated(ValueError):
+    """The provider stopped at its output limit."""
+
+
+def schema(payload):
+    """Exact response shape: every ID once, closed labels, candidate IDs or null."""
+    def closed(properties):
+        return {
+            "type": "object",
+            "properties": properties,
+            "required": list(properties),
+            "additionalProperties": False,
+        }
+
+    labels = {k: {"type": "string", "enum": list(LABELS)} for k in payload["transactions"]}
+    net = {
+        sid: (
+            {"anyOf": [{"type": "string", "enum": list(c)}, {"type": "null"}]}
+            if c
+            else {"type": "null"}
+        )
+        for sid, c in payload["slips"].items()
+    }
+    return closed({"labels": closed(labels), "net": closed(net)})
+
+
+def _thinking(model):
+    if model.startswith("gemini-2.5"):
+        return {"thinkingBudget": 512}
+    if model.startswith(("gemini-3", "gemini-4", "gemini-flash", "gemini-pro")):
+        return {"thinkingLevel": "low"}
+    return None
+
+
+def request(client, p, payload, images, timeout=None, strict=True):
+    timeout = timeout or httpx.Timeout(25, connect=5)
     content = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    shape = schema(payload)
     if p.name == "groq":
         body = {
             "model": p.model,
@@ -149,7 +222,14 @@ def request(client, p, payload, images):
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": content},
             ],
-            "response_format": {"type": "json_object"},
+            "response_format": (
+                {
+                    "type": "json_schema",
+                    "json_schema": {"name": "evidence_labels", "strict": True, "schema": shape},
+                }
+                if strict
+                else {"type": "json_object"}
+            ),
             "temperature": 0,
             "max_completion_tokens": 3200,
         }
@@ -159,6 +239,7 @@ def request(client, p, payload, images):
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {p.key}"},
             json=body,
+            timeout=timeout,
         )
     else:
         parts = [{"text": content}]
@@ -171,32 +252,45 @@ def request(client, p, payload, images):
                     }
                 }
             )
+        config = {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 3200,
+        }
+        if strict:
+            config["responseJsonSchema"] = shape
+            if thinking := _thinking(p.model):
+                config["thinkingConfig"] = thinking
         body = {
             "systemInstruction": {"parts": [{"text": SYSTEM}]},
             "contents": [{"parts": parts}],
-            "generationConfig": {
-                "temperature": 0,
-                "responseMimeType": "application/json",
-                "maxOutputTokens": 3200,
-            },
+            "generationConfig": config,
         }
         r = client.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{p.model}:generateContent",
             headers={"x-goog-api-key": p.key},
             json=body,
+            timeout=timeout,
         )
     r.raise_for_status()
     data = r.json()
     if p.name == "groq":
+        choice = data["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise Truncated("Output limit reached")
         usage = data["usage"]
         return (
-            data["choices"][0]["message"]["content"],
+            choice["message"]["content"],
             usage["prompt_tokens"],
             usage["completion_tokens"],
         )
+    candidate = data["candidates"][0]
+    if candidate.get("finishReason") == "MAX_TOKENS":
+        raise Truncated("Output limit reached")
     usage = data["usageMetadata"]
+    text = [part["text"] for part in candidate["content"]["parts"] if not part.get("thought")]
     return (
-        data["candidates"][0]["content"]["parts"][-1]["text"],
+        text[-1],
         usage["promptTokenCount"],
         usage["totalTokenCount"] - usage["promptTokenCount"],
     )
@@ -228,13 +322,28 @@ class Router:
             q.append(now)
             return True
 
-    def infer(self, documents, images=(), cache=True):
+    def infer(self, documents, images=(), cache=True, seconds=INFERENCE_SECONDS):
+        """Classify rows within one overall deadline so the upload gate is bounded."""
         payload, refs, fields = task(documents)
+        screened = {
+            row["id"]: "uncertain"
+            for doc in documents
+            for record in doc["records"]
+            for row in record.get("rows", [])
+            if row["id"] not in refs.values()
+        }
         start = time.monotonic()
+        deadline = start + seconds
+        if not (payload["transactions"] or payload["slips"]):
+            if not screened:
+                raise ValueError("No transactions or pay slips to classify.")
+            return dict(
+                labels=screened, net=[], provider="none", model="none",
+                input_tokens=0, output_tokens=0, cached=False, latency_ms=0,
+                fallback=["all rows screened before inference"],
+            )
         failures = []
-        with httpx.Client(
-            timeout=httpx.Timeout(25, connect=5), transport=self.transport
-        ) as client:
+        with httpx.Client(transport=self.transport) as client:
             for p in sorted(
                 self.providers, key=lambda x: bool(images) and x.name != "gemini"
             ):
@@ -246,19 +355,30 @@ class Router:
                 ).digest()
                 with self.lock:
                     if cache and key in self.cache:
+                        hit = copy.deepcopy(self.cache[key])
+                        hit["labels"].update(screened)
                         return dict(
-                            self.cache[key],
+                            hit,
                             cached=True,
                             latency_ms=0,
                             input_tokens=0,
                             output_tokens=0,
                         )
+                strict = True
                 for attempt in range(2):
+                    remaining = deadline - time.monotonic()
+                    if remaining < 3:
+                        failures.append(p.name + " skipped: time budget spent")
+                        break
                     if not self.allow(p):
                         failures.append(p.name + " quota guard")
                         break
                     try:
-                        raw, used_in, used_out = request(client, p, payload, images)
+                        raw, used_in, used_out = request(
+                            client, p, payload, images,
+                            httpx.Timeout(min(25, remaining), connect=min(5, remaining)),
+                            strict=strict,
+                        )
                         result = decode(raw, payload, refs, fields)
                         result.update(
                             provider=p.name,
@@ -273,7 +393,8 @@ class Router:
                             with self.lock:
                                 if len(self.cache) >= 128:
                                     self.cache.pop(next(iter(self.cache)))
-                                self.cache[key] = result
+                                self.cache[key] = copy.deepcopy(result)
+                        result["labels"].update(screened)
                         return result
                     except httpx.HTTPStatusError as exc:
                         status = exc.response.status_code
@@ -281,8 +402,17 @@ class Router:
                         if status == 429:
                             with self.lock:
                                 self.cooldown[p.name] = time.monotonic() + 60
+                        if status == 400 and strict:
+                            # A provider that rejects the schema option still gets
+                            # one JSON-mode attempt. decode() remains the authority.
+                            strict = False
+                            continue
                         if status < 500:
                             break
+                    except Truncated:
+                        failures.append(p.name + " truncated output")
+                    except httpx.TimeoutException:
+                        failures.append(p.name + " timed out")
                     except httpx.RequestError:
                         failures.append(p.name + " connection failure")
                     except (
