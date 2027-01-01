@@ -11,7 +11,7 @@ async function fits(page: Page) {
 test("review queue and upload work on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Samples/ }).click();
+  await page.getByRole("tab", { name: /^Samples/ }).click();
   await page.getByRole("searchbox").fill("C01");
   await expect(
     page.getByRole("button", { name: "Use sample C01" }),
@@ -44,7 +44,7 @@ test("synthetic PDFs to source evidence, simulation, officer correction, replay 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await page.getByRole("button", { name: /^Samples/ }).click();
+  await page.getByRole("tab", { name: /^Samples/ }).click();
   await page.getByRole("button", { name: "Use sample C01" }).click();
   await expect(page.getByText("salary.pdf", { exact: true })).toBeVisible();
   await page.getByRole("checkbox").check();
@@ -59,7 +59,7 @@ test("synthetic PDFs to source evidence, simulation, officer correction, replay 
   await expect(page.locator(".excerpt")).toContainText(/68,?000/);
   await page.getByRole("button", { name: "Next source" }).click();
   await expect(page.locator(".excerpt")).toContainText("2 / 3");
-  await page.getByRole("button", { name: "Policy", exact: true }).click();
+  await page.getByRole("tab", { name: "Policy", exact: true }).click();
   await expect(page.locator(".finding")).toHaveCount(9);
   await page.getByRole("button", { name: "Simulate" }).click();
   await page.getByLabel("Principal (₹)").fill("950000");
@@ -69,7 +69,7 @@ test("synthetic PDFs to source evidence, simulation, officer correction, replay 
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator(".verdict .decision")).toHaveText("Approve");
 
-  await page.getByRole("button", { name: "Transactions", exact: true }).click();
+  await page.getByRole("tab", { name: "Transactions", exact: true }).click();
   await page
     .getByRole("button", { name: /Correct NACH EMI/ })
     .first()
@@ -87,7 +87,7 @@ test("synthetic PDFs to source evidence, simulation, officer correction, replay 
   await expect(page.locator(".verdict .decision")).toHaveText("Refer");
   await page.setViewportSize({ width: 375, height: 812 });
   await fits(page);
-  await page.getByRole("button", { name: "Transactions", exact: true }).click();
+  await page.getByRole("tab", { name: "Transactions", exact: true }).click();
   await page
     .getByRole("button", { name: /Correct NACH EMI/ })
     .first()
@@ -115,7 +115,7 @@ test("Hindi scan requires each monetary field to be matched to the source", asyn
   await page.goto("/");
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: typeof name === "string" });
-  await button(/^Samples/).click();
+  await page.getByRole("tab", { name: /^Samples/ }).click();
   await button("Use sample C12").click();
   await expect(page.getByText("salary.pdf", { exact: true })).toBeVisible();
   await page.getByRole("checkbox").check();
@@ -124,7 +124,7 @@ test("Hindi scan requires each monetary field to be matched to the source", asyn
     timeout: 135000,
   });
   for (const amount of ["62,000", "4,000", "58,000"]) {
-    await button("Overview").click();
+    await page.getByRole("tab", { name: "Overview", exact: true }).click();
     await button(/Review scanned amounts/).click();
     await expect(page.locator(".highlight")).toBeVisible();
     await expect(page.locator(".excerpt")).toContainText(amount);
@@ -134,7 +134,7 @@ test("Hindi scan requires each monetary field to be matched to the source", asyn
       .getByLabel("Review reason")
       .fill("Compared " + amount + " with the September payroll scan.");
     await button("Save and recalculate").click();
-    await expect(page.locator("dialog")).toHaveCount(0);
+    await expect(page.locator(".verify-form")).toHaveCount(0);
   }
   await expect(page.locator(".verdict .decision")).toHaveText("Approve");
   await expect(page.locator(".history")).toHaveCount(4);

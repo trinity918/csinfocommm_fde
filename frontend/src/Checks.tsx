@@ -1,0 +1,102 @@
+import { FileSearch, PencilLine, ScanLine, CircleCheck } from 'lucide-react'
+import { money, plural, prettyDate, readable } from './api'
+import type { Discrepancy, OpenItem } from './review'
+
+const sign = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
+
+export function DiscrepancyCard({ d, view }: { d: Discrepancy; view?: () => void }) {
+  const label = d.kind === 'running' ? 'Running balance' : d.kind === 'opening' ? 'Opening balance' : 'Closing balance'
+  return (
+    <div className="discrepancy">
+      <small>
+        {label} · {prettyDate(d.date)}
+      </small>
+      <dl>
+        <div>
+          <dt>Printed</dt>
+          <dd>{money(d.printed)}</dd>
+        </div>
+        <div>
+          <dt>Recomputed</dt>
+          <dd>{money(d.expected)}</dd>
+        </div>
+        <div>
+          <dt>Difference</dt>
+          <dd className="delta">{sign(d.delta)}</dd>
+        </div>
+      </dl>
+      {view && (
+        <button className="link" onClick={view}>
+          <FileSearch size={15} />
+          View statement line
+        </button>
+      )}
+    </div>
+  )
+}
+
+type Props = {
+  items: OpenItem[]
+  focus: (title: string, ids: string[]) => void
+  correct: (id: string) => void
+  compact?: boolean
+}
+export function Checklist({ items, focus, correct, compact = false }: Props) {
+  if (!items.length)
+    return (
+      <section className="checklist done" aria-label="Before you decide">
+        <CircleCheck size={16} />
+        <span>No open items. The officer still makes the final decision.</span>
+      </section>
+    )
+  return (
+    <section className="checklist" aria-labelledby="checklist-title">
+      <div className="spread">
+        <h3 id="checklist-title">Before you decide</h3>
+        <small>{plural(items.length, 'open item')}</small>
+      </div>
+      <ol>
+        {items.map((item) => (
+          <li key={item.key}>
+            <span className="kind">
+              {item.kind === 'scan'
+                ? 'Scan'
+                : item.kind === 'balance'
+                  ? 'Balance'
+                  : item.kind === 'classification'
+                    ? 'Label'
+                    : 'Check'}
+            </span>
+            <div>
+              <p>{readable(item.text)}</p>
+              {!compact && item.discrepancy && (
+                <DiscrepancyCard d={item.discrepancy} />
+              )}
+              {!!item.sources.length && (
+                <div className="inline item-actions">
+                  {item.kind === 'scan' ? (
+                    <button className="link" onClick={() => focus('Check scanned amount', item.sources)}>
+                      <ScanLine size={15} />
+                      Compare with scan
+                    </button>
+                  ) : (
+                    <button className="link" onClick={() => focus(readable(item.text), item.sources)}>
+                      <FileSearch size={15} />
+                      View evidence
+                    </button>
+                  )}
+                  {item.kind === 'classification' && (
+                    <button className="link" onClick={() => correct(item.sources[0])}>
+                      <PencilLine size={15} />
+                      Correct label
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}

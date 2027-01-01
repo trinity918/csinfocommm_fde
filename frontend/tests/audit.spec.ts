@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('queue sort, filters, keyboard navigation and document controls', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /^Samples/ }).click()
+  await page.getByRole('tab', { name: /^Samples/ }).click()
   const applicant = page.getByRole('columnheader', { name: 'Applicant' })
   const first = page.locator('tbody tr').first().locator('td.who strong')
   await applicant.getByRole('button').click()
@@ -43,7 +43,7 @@ test('queue sort, filters, keyboard navigation and document controls', async ({ 
   await expect(panel.getByRole('button', { name: '100%' })).toBeVisible()
   await expect(panel.getByRole('link', { name: 'Original' })).toHaveAttribute('href', /\/documents\/d\d+$/)
 
-  await page.getByRole('button', { name: 'Transactions', exact: true }).click()
+  await page.getByRole('tab', { name: 'Transactions', exact: true }).click()
   await page.getByLabel('Filter by classification').selectOption('emi')
   await expect(page.locator('.transaction')).toHaveCount(3)
   await page.locator('.transaction').first().getByRole('button').first().click()
@@ -55,7 +55,7 @@ test('queue sort, filters, keyboard navigation and document controls', async ({ 
 
   const path = page.url()
   await page.getByRole('link', { name: 'CreditLens' }).click()
-  await page.getByRole('button', { name: /^Applications/ }).click()
+  await page.getByRole('tab', { name: /^Applications/ }).click()
   await page.getByRole('searchbox').fill('Mili Vora')
   await page.getByLabel('Filter recommendation').selectOption('Approve')
   await expect(page.getByRole('heading', { name: 'No matching applications' })).toBeVisible()
@@ -76,7 +76,7 @@ test('upload error recovery and missing-case navigation', async ({ page }) => {
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByRole('alert')).toContainText('not found')
   await page.getByRole('link', { name: 'Back to queue' }).click()
-  await page.getByRole('button', { name: /^Samples/ }).click()
+  await page.getByRole('tab', { name: /^Samples/ }).click()
   await page.getByRole('button', { name: 'Use sample C01' }).click()
   const modal = page.getByRole('dialog')
   const input = modal.locator('input[type=file]')

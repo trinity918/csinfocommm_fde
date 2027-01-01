@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, FileText, Plus, Search } from 'lucide-react'
 import { type CasePreview, type Sample, money, prettyDate } from './api'
-import { Decision } from './shared'
+import { Decision, Tabs, panelProps } from './shared'
 
 type Sort = 'name' | 'amount' | 'tenor' | 'date'
 type QueueProps = { cases: CasePreview[]; samples: Sample[]; start: (sample: Sample | null) => void }
@@ -45,20 +45,11 @@ export default function Queue({ cases, samples, start }: QueueProps) {
       </th>
     )
   }
-  function tab(label: string, active: boolean, count: number) {
-    return (
-      <button
-        aria-pressed={active}
-        onClick={() => {
-          setShowSamples(label === 'Samples')
-          setQuery('')
-          setFilter('')
-        }}
-      >
-        {label}
-        <span>{count}</span>
-      </button>
-    )
+  const views = ['Applications', 'Samples'] as const
+  function show(view: (typeof views)[number]) {
+    setShowSamples(view === 'Samples')
+    setQuery('')
+    setFilter('')
   }
   return (
     <main className="queue">
@@ -77,10 +68,14 @@ export default function Queue({ cases, samples, start }: QueueProps) {
         </button>
       </div>
       <div className="toolbar spread">
-        <nav className="tabs">
-          {tab('Applications', !showSamples, cases.length)}
-          {tab('Samples', showSamples, samples.length)}
-        </nav>
+        <Tabs
+          id="queue"
+          label="Queue"
+          tabs={views}
+          value={showSamples ? 'Samples' : 'Applications'}
+          change={show}
+          badge={(v) => <span>{v === 'Samples' ? samples.length : cases.length}</span>}
+        />
         <div className="filters">
           <div className="search">
             <Search size={16} />
@@ -106,7 +101,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
           )}
         </div>
       </div>
-      <div className="ledger">
+      <div className="ledger" {...panelProps('queue', views, showSamples ? 'Samples' : 'Applications')}>
         <table>
           <thead>
             <tr>

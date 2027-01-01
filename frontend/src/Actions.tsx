@@ -10,6 +10,7 @@ import {
   post,
   fieldName,
   valueOf,
+  readable,
 } from './api'
 import { TermsFields } from './Upload'
 import { Alert, Decision, Modal } from './shared'
@@ -62,10 +63,10 @@ export function Difference({
             <p>
               {prior && (
                 <>
-                  {prior.observed} ({prior.status}) →{' '}
+                  {readable(prior.observed)} ({prior.status}) →{' '}
                 </>
               )}
-              {rule.observed} ({rule.status})
+              {readable(rule.observed)} ({rule.status})
             </p>
             {prior?.threshold !== rule.threshold && (
               <p>
@@ -143,7 +144,7 @@ export function Simulate({ item, close }: { item: Case; close: () => void }) {
   )
 }
 
-export type Edit = { span: Span; row?: Row }
+export type Edit = { span: Span; row: Row }
 export function Correct({
   item,
   edit,
@@ -160,7 +161,7 @@ export function Correct({
   const current = version.labels[span.id] ?? 'uncertain'
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [label, setLabel] = useState(row ? '' : 'verified')
+  const [label, setLabel] = useState('')
   const [reason, setReason] = useState('')
   const file = item.documents.find((d) => d.doc_id === span.doc_id)
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -178,16 +179,14 @@ export function Correct({
       setBusy(false)
     }
   }
-  const labels = row
-    ? [
-        ...(row.amount > 0 ? ['salary', 'bonus', 'refund'] : ['emi', 'bounce', 'subscription']),
-        'transfer',
-        'other',
-        'uncertain',
-      ]
-    : []
+  const labels = [
+    ...(row.amount > 0 ? ['salary', 'bonus', 'refund'] : ['emi', 'bounce', 'subscription']),
+    'transfer',
+    'other',
+    'uncertain',
+  ]
   return (
-    <Modal title={row ? 'Correct classification' : 'Verify scanned amount'} close={close} busy={busy}>
+    <Modal title="Correct classification" close={close} busy={busy}>
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
           <div className="quote">
@@ -196,26 +195,19 @@ export function Correct({
             </small>
             <p>{span.text}</p>
           </div>
-          {row ? (
-            <label>
-              New classification · Currently {current}
-              <select value={label} onChange={(e) => setLabel(e.target.value)} required>
-                <option value="">Select a classification</option>
-                {labels
-                  .filter((l) => l !== current)
-                  .map((l) => (
-                    <option value={l} key={l}>
-                      {l === 'emi' ? 'EMI' : l[0].toUpperCase() + l.slice(1)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          ) : (
-            <label className="consent">
-              <input type="checkbox" required />I compared this amount with the original scan and confirm that
-              it matches.
-            </label>
-          )}
+          <label>
+            New classification · Currently {current}
+            <select value={label} onChange={(e) => setLabel(e.target.value)} required>
+              <option value="">Select a classification</option>
+              {labels
+                .filter((l) => l !== current)
+                .map((l) => (
+                  <option value={l} key={l}>
+                    {l === 'emi' ? 'EMI' : l[0].toUpperCase() + l.slice(1)}
+                  </option>
+                ))}
+            </select>
+          </label>
           <label>
             Review reason
             <textarea

@@ -6,35 +6,58 @@ import {
   CircleHelp,
   FileSearch,
   PencilLine,
-  Printer,
   ScanLine,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
 import {
   type Case,
-  type Version,
   type Span,
   type Rule,
   fieldName,
   latest,
   money,
   prettyDate,
+  prettyTime,
+  readable,
   valueOf,
 } from './api'
-import { Decision } from './shared'
+import { Decision, Tabs, panelProps } from './shared'
 import Evidence, { type EvidenceSelection, type FocusSources } from './Evidence'
 import { Correct, Difference, Simulate, type Edit } from './Actions'
+import { Checklist, DiscrepancyCard } from './Checks'
+import Draft from './Draft'
+import {
+  type Discrepancy,
+  counts,
+  flaggedSources,
+  integrityRule,
+  isProvisional,
+  openItems,
+  pendingScans,
+  reconcile,
+  rowFlags,
+} from './review'
 import './workspace.css'
 
-function RuleLine({ rule, focus }: { rule: Rule; focus: FocusSources }) {
+const statusLabel = { pass: 'Pass', fail: 'Fail', unknown: 'Needs evidence' } as const
+
+function RuleLine({
+  rule,
+  focus,
+  discrepancies,
+}: {
+  rule: Rule
+  focus: FocusSources
+  discrepancies: Discrepancy[]
+}) {
   const Icon = rule.status === 'pass' ? Check : rule.status === 'fail' ? X : CircleHelp
   return (
     <details className="finding" open={rule.status !== 'pass'}>
       <summary>
         <span className={'status ' + rule.status}>
           <Icon size={15} />
-          {rule.status}
+          {statusLabel[rule.status]}
         </span>
         <div>
           <small>{rule.id}</small>
@@ -46,17 +69,20 @@ function RuleLine({ rule, focus }: { rule: Rule; focus: FocusSources }) {
         <div className="pair">
           <div>
             <small>Observed</small>
-            <p>{rule.observed}</p>
+            <p>{readable(rule.observed)}</p>
           </div>
           <div>
             <small>Required</small>
             <p>{rule.threshold}</p>
           </div>
         </div>
-        <p>{rule.reason}</p>
+        <p>{readable(rule.reason)}</p>
+        {discrepancies.map((d) => (
+          <DiscrepancyCard key={d.source} d={d} view={() => focus(rule.id + ' · ' + rule.title, [d.source])} />
+        ))}
         <p className="tiny">If failed · {rule.effect}</p>
         {!!rule.sources.length && (
-          <button className="link" onClick={() => focus(rule.id, rule.sources)}>
+          <button className="link" onClick={() => focus(rule.id + ' · ' + rule.title, rule.sources)}>
             <FileSearch size={15} />
             View evidence ({rule.sources.length})
           </button>
@@ -66,86 +92,11 @@ function RuleLine({ rule, focus }: { rule: Rule; focus: FocusSources }) {
   )
 }
 
-function Draft({ item, version }: { item: Case; version: Version }) {
-  const { result } = version
-  const data = [
-    'CreditLens · Officer review required',
-    item.name + ' · ' + item.id + ' · Version ' + version.number,
-    money(item.terms.principal) +
-      ' · ' +
-      item.terms.months +
-      ' months · ' +
-      item.terms.annual_rate +
-      '% p.a. · ' +
-      prettyDate(item.terms.application_date),
-    '',
-    result.note,
-    '',
-    ...result.rules.map((r) => [r.id, r.title, r.status, r.observed, 'Required ' + r.threshold].join(' · ')),
-    ...result.issues,
-  ].join('\n')
-  return (
-    <section className="draft">
-      <h2>Draft decision note</h2>
-      <small>
-        {item.name} · #{item.id.slice(0, 8)} · Version {version.number} · Policy {result.policy_version}
-      </small>
-      <p>{result.note}</p>
-      {result.issues.length > 0 && (
-        <ul>
-          {result.issues.map((issue, i) => (
-            <li key={i}>{issue}</li>
-          ))}
-        </ul>
-      )}
-      <section className="print-policy">
-        <h3>Policy checks</h3>
-        <ul>
-          {result.rules.map((rule) => (
-            <li key={rule.id}>
-              {rule.id} · {rule.title} · {rule.status} · {rule.observed} (required {rule.threshold})
-            </li>
-          ))}
-        </ul>
-      </section>
-      <div className="inline">
-        <button className="primary" onClick={() => window.print()}>
-          <Printer size={16} />
-          Print / PDF
-        </button>
-        <a
-          className="secondary"
-          href={'data:text/plain;charset=utf-8,' + encodeURIComponent(data)}
-          download={'creditlens-' + item.id + '-v' + version.number + '.txt'}
-        >
-          Download text
-        </a>
-      </div>
-    </section>
-  )
-}
-
 const tabs = ['Overview', 'Policy', 'Transactions', 'History', 'Draft'] as const
-
-function pendingScans(item: Case, spans: Map<string, Span>) {
-  const pending = new Set<string>()
-  for (const doc of item.documents)
-    for (const record of doc.records) {
-      const ids = [
-        record.sources.opening,
-        record.sources.closing,
-        record.sources.gross,
-        record.sources.deductions,
-        record.sources.net,
-        ...(record.rows ?? []).map((row) => row.id),
-      ]
-      for (const id of ids) if (spans.get(id)?.ocr && !doc.verified?.includes(id)) pending.add(id)
-    }
-  return pending
-}
+type Tab = (typeof tabs)[number]
 
 export default function Workspace({ item, update }: { item: Case; update: (item: Case) => void }) {
-  const [tab, changeTab] = useState<(typeof tabs)[number]>('Overview')
+  const [tab, changeTab] = useState<Tab>('Overview')
   const [simulate, setSimulate] = useState(false)
   const [edit, setEdit] = useState<Edit>()
   const [label, setLabel] = useState('')
@@ -153,11 +104,21 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
     () => new Map(item.documents.flatMap((doc) => doc.spans).map((span) => [span.id, span])),
     [item],
   )
-  const pending = useMemo(() => pendingScans(item, spans), [item, spans])
   const version = latest(item)
+  const pending = useMemo(() => pendingScans(item, spans), [item, spans])
+  const flagged = useMemo(() => flaggedSources(version, pending), [version, pending])
+  const items = useMemo(() => openItems(item, version, pending), [item, version, pending])
+  const flags = useMemo(() => rowFlags(items), [items])
+  const integrity = integrityRule(version.result.rules)
+  const discrepancies = useMemo(
+    () => reconcile(item, new Set(integrity && integrity.status !== 'pass' ? integrity.sources : [])),
+    [item, integrity],
+  )
   const { terms } = item
   const { result } = version
+  const tally = counts(result.rules)
   const exceptions = result.rules.filter((r) => r.status !== 'pass')
+  const provisional = Object.values(result.facts).some((f) => isProvisional(f, flagged))
   const [selection, select] = useState<EvidenceSelection | null>(null)
   const rows = item.documents.flatMap((doc) => doc.records.flatMap((record) => record.rows ?? []))
   const focus: FocusSources = (title, ids) => {
@@ -169,8 +130,15 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
       requestAnimationFrame(() => document.getElementById('evidence')?.scrollIntoView())
     }
   }
+  function correct(id: string) {
+    const span = spans.get(id)
+    const row = rows.find((r) => r.id === id)
+    if (!span || !row) return
+    select({ title: 'Transaction', spans: [span], index: 0 })
+    setEdit({ span, row })
+  }
   const labels = Array.from(new Set(rows.map((row) => version.labels[row.id] ?? 'uncertain')))
-  function setTab(next: (typeof tabs)[number], entry = version) {
+  function setTab(next: Tab, entry = version) {
     if (next === 'History' && entry.correction) {
       const source = spans.get(entry.correction.row_id)
       select(source ? { title: 'Version ' + entry.number, spans: [source], index: 0 } : null)
@@ -222,21 +190,24 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                 Policy {result.policy_version} · Version {version.number} · Officer review required
               </p>
             </div>
-            <button className="check-count" onClick={() => setTab('Policy')}>
-              <strong>
-                {result.rules.length - exceptions.length} / {result.rules.length}
-              </strong>{' '}
-              checks passed
+            <button
+              className="check-count"
+              onClick={() => setTab('Policy')}
+              aria-label={`Policy checks: ${tally.pass} passed, ${tally.fail} failed, ${tally.unknown} need evidence`}
+            >
+              <span className="pass">
+                <strong>{tally.pass}</strong> passed
+              </span>
+              <span className={tally.fail ? 'fail' : ''}>
+                <strong>{tally.fail}</strong> failed
+              </span>
+              <span className={tally.unknown ? 'unknown' : ''}>
+                <strong>{tally.unknown}</strong> need evidence
+              </span>
             </button>
           </div>
-          <nav className="tabs" aria-label="Assessment sections">
-            {tabs.map((t) => (
-              <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-                {t}
-              </button>
-            ))}
-          </nav>
-          <div className="review-content" key={tab}>
+          <Tabs id="assessment" label="Assessment sections" tabs={tabs} value={tab} change={(t) => setTab(t)} />
+          <div className="review-content" key={tab} {...panelProps('assessment', tabs, tab)}>
             {tab === 'Overview' && (
               <>
                 {!!pending.size && (
@@ -245,50 +216,70 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                     Review scanned amounts ({pending.size})
                   </button>
                 )}
+                <Checklist items={items} focus={focus} correct={correct} />
                 {!!exceptions.length && (
                   <section className="attention">
-                    <h3>Needs attention</h3>
+                    <h3>Policy exceptions</h3>
                     {exceptions.map((rule) => (
-                      <button key={rule.id} onClick={() => setTab('Policy')}>
-                        {rule.id} · {rule.title} — {rule.observed}
+                      <button
+                        key={rule.id}
+                        onClick={() => {
+                          setTab('Policy')
+                          if (rule.sources.length) focus(rule.id + ' · ' + rule.title, rule.sources)
+                        }}
+                      >
+                        {rule.id} · {rule.title} — {readable(rule.observed)}
                       </button>
                     ))}
                   </section>
                 )}
                 <div className="section-heading">
                   <h3>Financial assessment</h3>
-                  <small>Expand a figure to inspect its calculation and sources.</small>
+                  <small>
+                    {provisional
+                      ? 'Figures marked provisional rely on evidence with an open item. Resolve it before relying on them.'
+                      : 'Expand a figure to inspect its calculation and sources.'}
+                  </small>
                 </div>
-                {Object.entries(result.facts).map(([key, fact]) => (
-                  <details
-                    key={key}
-                    className="fact"
-                    name="fact"
-                    onToggle={(event) => {
-                      if (
-                        event.currentTarget.open &&
-                        fact.sources.length &&
-                        matchMedia('(min-width:901px)').matches
-                      )
-                        focus(fieldName(key), fact.sources)
-                    }}
-                  >
-                    <summary>
-                      <span>{fieldName(key)}</span>
-                      <strong>{valueOf(fact)}</strong>
-                      <ChevronDown size={15} />
-                    </summary>
-                    <div className="detail">
-                      <p>{fact.formula}</p>
-                      {!!fact.sources.length && (
-                        <button className="link" onClick={() => focus(fieldName(key), fact.sources)}>
-                          <FileSearch size={15} />
-                          View evidence ({fact.sources.length})
-                        </button>
-                      )}
-                    </div>
-                  </details>
-                ))}
+                {Object.entries(result.facts).map(([key, fact]) => {
+                  const tentative = isProvisional(fact, flagged)
+                  return (
+                    <details
+                      key={key}
+                      className="fact"
+                      name="fact"
+                      onToggle={(event) => {
+                        if (
+                          event.currentTarget.open &&
+                          fact.sources.length &&
+                          matchMedia('(min-width:901px)').matches
+                        )
+                          focus(fieldName(key), fact.sources)
+                      }}
+                    >
+                      <summary>
+                        <span>{fieldName(key)}</span>
+                        {tentative && <span className="badge provisional">Provisional</span>}
+                        <strong className={fact.value === null ? 'unknown-value' : ''}>{valueOf(fact)}</strong>
+                        <ChevronDown size={15} />
+                      </summary>
+                      <div className="detail">
+                        <p>{fact.formula}</p>
+                        {tentative && (
+                          <p className="tiny warn">
+                            At least one source behind this figure has an open item in the checklist above.
+                          </p>
+                        )}
+                        {!!fact.sources.length && (
+                          <button className="link" onClick={() => focus(fieldName(key), fact.sources)}>
+                            <FileSearch size={15} />
+                            View evidence ({fact.sources.length})
+                          </button>
+                        )}
+                      </div>
+                    </details>
+                  )
+                })}
                 <p className="meta">
                   Original classification · {version.provider} · {version.model}
                 </p>
@@ -301,7 +292,12 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                   <small>Review unresolved checks before relying on a draft.</small>
                 </div>
                 {[...exceptions, ...result.rules.filter((r) => r.status === 'pass')].map((rule) => (
-                  <RuleLine key={rule.id} rule={rule} focus={focus} />
+                  <RuleLine
+                    key={rule.id}
+                    rule={rule}
+                    focus={focus}
+                    discrepancies={rule === integrity ? discrepancies : []}
+                  />
                 ))}
               </>
             )}
@@ -326,14 +322,27 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                   .map((row) => {
                     const span = spans.get(row.id)
                     const kind = version.labels[row.id] ?? 'uncertain'
+                    const flag = flags.get(row.id)
                     return (
-                      <div className="transaction" key={row.id}>
+                      <div className={'transaction' + (flag ? ' flagged' : '')} key={row.id}>
                         <button disabled={!span} onClick={() => focus('Transaction · ' + kind, [row.id])}>
                           <span>
                             <strong>{row.description}</strong>
                             <small>
                               {prettyDate(row.date)} · {kind === 'emi' ? 'EMI' : kind}
                             </small>
+                            {flag && (
+                              <span className="chips">
+                                {flag.discrepancy && (
+                                  <span className="badge provisional">
+                                    Balance printed {money(flag.discrepancy.printed)}, recomputed{' '}
+                                    {money(flag.discrepancy.expected)}
+                                  </span>
+                                )}
+                                {flag.review && <span className="badge provisional">Label needs review</span>}
+                                {flag.scan && <span className="badge provisional">Scan not verified</span>}
+                              </span>
+                            )}
                           </span>
                           <strong>{money(row.amount)}</strong>
                         </button>
@@ -342,12 +351,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                           title="Correct classification"
                           aria-label={'Correct ' + row.description + ' ' + row.date}
                           disabled={!span}
-                          onClick={() => {
-                            if (span) {
-                              select({ title: 'Transaction', spans: [span], index: 0 })
-                              setEdit({ span, row })
-                            }
-                          }}
+                          onClick={() => correct(row.id)}
                         >
                           <PencilLine size={16} />
                         </button>
@@ -367,7 +371,9 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                         Version {entry.number}
                         {entry.number === version.number ? ' · Current' : ''}
                       </h3>
-                      <small>{new Date(entry.created_at).toLocaleString('en-IN')}</small>
+                      <small>
+                        <time dateTime={entry.created_at}>{prettyTime(entry.created_at)}</time>
+                      </small>
                       {c && previous ? (
                         <>
                           <p>
@@ -403,7 +409,11 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                   )
                 })
                 .reverse()}
-            {tab === 'Draft' && <Draft item={item} version={version} />}
+            {tab === 'Draft' && (
+              <Draft item={item} version={version} spans={spans}>
+                <Checklist items={items} focus={focus} correct={correct} compact />
+              </Draft>
+            )}
           </div>
         </section>
         <Evidence
@@ -411,7 +421,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
           selection={selection}
           select={select}
           pending={pending}
-          verify={(span) => setEdit({ span })}
+          saved={saved}
         />
       </div>
       {simulate && <Simulate item={item} close={() => setSimulate(false)} />}

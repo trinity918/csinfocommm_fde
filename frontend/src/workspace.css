@@ -48,19 +48,149 @@
   margin-top: 4px;
 }
 .check-count {
-  font-size: 11px;
   display: grid;
-  gap: 1px;
+  gap: 2px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   justify-items: end;
+  text-align: right;
 }
-.check-count:hover {
+.check-count span strong {
+  font-weight: 700;
+  color: #1b2a28;
+  margin-right: 3px;
+}
+.check-count .pass strong {
   color: var(--action);
 }
-.check-count strong {
-  font-size: 17px;
-  color: var(--green);
+.check-count .fail,
+.check-count .fail strong {
+  color: var(--alert);
+}
+.check-count .unknown,
+.check-count .unknown strong {
+  color: var(--amber);
+}
+.check-count:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.badge {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.badge.provisional {
+  background: var(--warm);
+  color: var(--amber);
+}
+.fact .unknown-value {
+  color: var(--amber);
+}
+.warn {
+  color: var(--amber);
+}
+.checklist {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 17px;
+  font-size: 13px;
+}
+.checklist.done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--action);
+  background: var(--light);
+}
+.checklist ol {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.checklist li {
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  align-items: flex-start;
+}
+.checklist li > div {
+  min-width: 0;
+  flex: 1;
+}
+.checklist li p {
+  color: #1b2a28;
+  overflow-wrap: anywhere;
+}
+.checklist .kind {
+  flex: none;
+  width: 58px;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--amber);
+  padding-top: 2px;
+}
+.item-actions {
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.item-actions .link {
+  min-height: 30px;
+  padding-block: 4px;
+  font-size: 12px;
+}
+.discrepancy {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  background: var(--light);
+  border-radius: 8px;
+  border-left: 3px solid #e0a94e;
+}
+.discrepancy dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 6px 0 0;
+}
+.discrepancy dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+.discrepancy dd {
+  margin: 0;
+  font-weight: 650;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.discrepancy .delta {
+  color: var(--alert);
+}
+.discrepancy .link {
+  min-height: 30px;
+  padding-block: 4px;
+  font-size: 12px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.chips .badge {
+  white-space: normal;
+}
+.transaction.flagged {
+  box-shadow: inset 3px 0 0 #e0a94e;
+  padding-left: 10px;
 }
 .review .tabs {
   padding: 0 22px;
@@ -368,6 +498,12 @@ details[open] summary > svg:last-child {
 .print-policy {
   display: none;
 }
+.fact summary .badge {
+  margin-left: auto;
+}
+.fact summary .badge + strong {
+  margin-left: 0;
+}
 @media (max-width: 900px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
@@ -404,12 +540,9 @@ details[open] summary > svg:last-child {
   }
   .check-count {
     display: flex;
-    align-items: center;
-    font-size: 12px;
-    gap: 6px;
-  }
-  .check-count strong {
-    font-size: 12px;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    justify-items: start;
   }
   .review .tabs {
     flex-wrap: wrap;
@@ -454,6 +587,7 @@ details[open] summary > svg:last-child {
   .review .tabs,
   .verdict,
   .draft .inline,
+  .screen-only,
   dialog {
     display: none;
   }
@@ -478,5 +612,59 @@ details[open] summary > svg:last-child {
   }
   .draft li {
     break-inside: avoid;
+  }
+}
+.draft .checklist {
+  margin: 14px 0 0;
+}
+.draft .checklist p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.slip-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.slip-check svg {
+  margin-top: 2px;
+}
+.slip-check.ok,
+.verified {
+  color: var(--action);
+}
+.slip-check.bad {
+  color: var(--alert);
+}
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.verify-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.verify-form fieldset {
+  padding: 0 0 10px;
+  gap: 10px;
+}
+.verify-form .alert {
+  margin-bottom: 10px;
+}
+.verify-form > .inline {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.evidence:has(.verify-form) .document {
+  height: clamp(220px, 38dvh, 560px);
+}
+@media (min-width: 901px) {
+  .evidence:has(.verify-form) {
+    max-height: none;
   }
 }

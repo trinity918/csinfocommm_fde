@@ -17,7 +17,19 @@ export type Doc = {
   spans: Span[]
   verified?: string[]
   warnings: string[]
-  records: { kind: 'statement' | 'slip'; rows?: Row[]; sources: Record<string, string> }[]
+  records: {
+    kind: 'statement' | 'slip'
+    month: string
+    start?: string
+    end?: string
+    opening?: number
+    closing?: number
+    gross?: number
+    deductions?: number
+    net?: number
+    rows?: Row[]
+    sources: Record<string, string>
+  }[]
 }
 export type Fact = { value: number | null; unit: 'INR' | '%' | 'count'; formula: string; sources: string[] }
 export type Rule = {
@@ -102,7 +114,7 @@ export const latest = (item: Case) => item.versions.at(-1)!
 const inr = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
-  minimumFractionDigits: 0,
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
 export const money = (amount: number) => inr.format(amount)
@@ -112,13 +124,33 @@ export const valueOf = (fact: Fact) =>
     : fact.unit === 'INR'
       ? money(fact.value)
       : String(fact.value) + (fact.unit === '%' ? '%' : '')
-export const prettyDate = (date: string) =>
-  new Date(date).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const pad = (n: number) => String(n).padStart(2, '0')
+// Calendar dates are stored as ISO days. Read them in UTC so the day never shifts.
+export const prettyDate = (date: string) => {
+  const d = new Date(date)
+  return pad(d.getUTCDate()) + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear()
+}
+export const prettyMonth = (month: string) => {
+  const d = new Date(month + '-01')
+  return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear()
+}
+// Event timestamps render in the reviewer's local time zone, 24-hour clock.
+export const prettyTime = (stamp: string) => {
+  const d = new Date(stamp)
+  return (
+    pad(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' +
+    pad(d.getHours()) + ':' + pad(d.getMinutes())
+  )
+}
+export const plural = (count: number, one: string, many = one + 's') =>
+  count + ' ' + (count === 1 ? one : many)
+// Backend messages use ISO dates. Show them in the same style as the rest of the page.
+export const readable = (text: string) =>
+  text
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => prettyDate(d))
+    .replace(/\b\d{4}-(0[1-9]|1[0-2])\b/g, (m) => prettyMonth(m))
+    .replace(/\b1 unresolved issues\b/g, '1 unresolved issue')
 export const fieldName = (key: string) =>
   (
     ({
