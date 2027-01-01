@@ -82,6 +82,22 @@ FILES = (
     File("Rina Shah", 58000, 8100, 260000, 18500, scanned=True),
 )
 MONTHS = (7, 8, 9)
+# One-line descriptions for the sample catalogue. Written from the inputs
+# above, not from any expected outcome.
+SCENARIOS = {
+    "Ira Dev": "Salaried applicant with one car-loan EMI and steady balances.",
+    "Nayan Roe": "Large existing EMI alongside the new loan request.",
+    "Mili Vora": "Salary credit lower than the payslip's net pay.",
+    "Kiran Dhar": "Monthly savings sweep that is not a loan repayment.",
+    "Asha Tej": "Zero-interest request with a high obligation ratio.",
+    "Ravi Naik": "Modest salary with a small existing EMI.",
+    "Diya Pai": "Returned NACH payments, a bonus credit and instalment wording.",
+    "Arun Kale": "One month of bank statement is missing.",
+    "Tara Rai": "A printed running balance that does not add up, plus a refund.",
+    "Neel Das": "Salary swept out the day it arrives, leaving a very low balance.",
+    "Meera Jog": "One returned payment, a streaming subscription and wages wording.",
+    "Rina Shah": "Scanned Hindi payslip that needs officer verification.",
+}
 BLUE, INK = (0.02, 0.27, 0.36), (0.11, 0.16, 0.21)
 
 
@@ -253,8 +269,9 @@ def generate(root):
             months=24,
             application_date="2026-10-01",
         )
-        (folder / "terms.json").write_text(
-            json.dumps(terms, indent=2) + "\n", encoding="utf8"
+        # LF on every platform, matching .gitattributes, so samples stay byte-stable.
+        (folder / "terms.json").write_bytes(
+            (json.dumps(terms, indent=2) + "\n").encode("utf8")
         )
         with pdf.open() as bank, pdf.open() as payroll:
             for month in MONTHS:
