@@ -6,7 +6,7 @@ CreditLens runs as one Docker web service. The image includes the browser client
 
 Use this repository as the Docker build source and choose a free web service. Use the root `Dockerfile` and `/api/health` as the health check. Configure `GROQ_API_KEY`, `GEMINI_API_KEY`, and a strong `REVIEW_PASSWORD` through Render environment variables. The login username is `reviewer`. Use free-tier inference projects and share the password privately with reviewers. The Render filesystem resets when the free service restarts or sleeps. Use the local Compose volume when case history needs to persist.
 
-Health reports provider configuration and SQLite availability. Create a digital sample to verify Groq and C12 to verify Gemini's image route. The UI exposes the actual model used on the assessment. Unavailable providers return a visible error when both routes fail.
+Health reports provider configuration and SQLite availability. Docker marks the service healthy once SQLite responds and at least one provider is configured. Create a digital sample to verify Groq and C12 to verify Gemini's image route. The UI exposes the actual model used on the assessment. Unavailable providers return a visible error when both routes fail.
 
 If the public URL returns 502, inspect the response headers, deployment events, and runtime logs. A 502 with `x-render-routing: no-deploy` means the request is failing before it reaches CreditLens. If the Render dashboard lists a live deploy while the response persists, deploy the current GitHub commit again and verify public health, login, and both inference routes. Free instances can take time to wake. Keep the local Compose startup available for review.
 
