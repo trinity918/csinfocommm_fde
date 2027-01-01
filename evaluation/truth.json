@@ -1,0 +1,410 @@
+{
+  "C01": {
+    "split": "dev",
+    "decision": "Approve",
+    "facts": {
+      "income": 68000,
+      "existing_emi": 8500,
+      "average_balance": 53130.0,
+      "bounces": 0,
+      "proposed_emi": 14122.04,
+      "foir": 33.27
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      68000,
+      68000,
+      68000
+    ]
+  },
+  "C02": {
+    "split": "dev",
+    "decision": "Reject",
+    "facts": {
+      "income": 44000,
+      "existing_emi": 16500,
+      "average_balance": 26543.04,
+      "bounces": 0,
+      "proposed_emi": 10356.16,
+      "foir": 61.04
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      44000,
+      44000,
+      44000
+    ]
+  },
+  "C03": {
+    "split": "dev",
+    "decision": "Refer",
+    "facts": {
+      "income": 55000,
+      "existing_emi": 7000,
+      "average_balance": 34313.7,
+      "bounces": 0,
+      "proposed_emi": 9414.69,
+      "foir": 29.84
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      55000,
+      55000,
+      55000
+    ]
+  },
+  "C04": {
+    "split": "dev",
+    "decision": "Approve",
+    "facts": {
+      "income": 48000,
+      "existing_emi": 4500,
+      "average_balance": 37180.0,
+      "bounces": 0,
+      "proposed_emi": 8708.59,
+      "foir": 27.52
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "transfer"
+    ],
+    "net": [
+      48000,
+      48000,
+      48000
+    ]
+  },
+  "C05": {
+    "split": "dev",
+    "decision": "Approve",
+    "facts": {
+      "income": 30000,
+      "existing_emi": 5000,
+      "average_balance": 19287.61,
+      "bounces": 0,
+      "proposed_emi": 10000,
+      "foir": 50.0
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      30000,
+      30000,
+      30000
+    ]
+  },
+  "C06": {
+    "split": "dev",
+    "decision": "Reject",
+    "facts": {
+      "income": 23000,
+      "existing_emi": 2500,
+      "average_balance": 17208.26,
+      "bounces": 0,
+      "proposed_emi": 4236.61,
+      "foir": 29.29
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      23000,
+      23000,
+      23000
+    ]
+  },
+  "C07": {
+    "split": "test",
+    "decision": "Reject",
+    "facts": {
+      "income": 62000,
+      "existing_emi": 9200,
+      "average_balance": 46041.96,
+      "bounces": 2,
+      "proposed_emi": 13651.31,
+      "foir": 36.86
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "bonus",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "bounce",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "bounce",
+      "transfer"
+    ],
+    "net": [
+      62000,
+      62000,
+      62000
+    ]
+  },
+  "C08": {
+    "split": "test",
+    "decision": "Refer",
+    "facts": {
+      "income": 73000,
+      "existing_emi": null,
+      "average_balance": null,
+      "bounces": null,
+      "proposed_emi": 15063.51,
+      "foir": null
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      73000,
+      73000,
+      73000
+    ]
+  },
+  "C09": {
+    "split": "test",
+    "decision": "Refer",
+    "facts": {
+      "income": 51000,
+      "existing_emi": 3100,
+      "average_balance": 36570.43,
+      "bounces": 0,
+      "proposed_emi": 13886.67,
+      "foir": 33.31
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "refund",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      51000,
+      51000,
+      51000
+    ]
+  },
+  "C10": {
+    "split": "test",
+    "decision": "Refer",
+    "facts": {
+      "income": 35000,
+      "existing_emi": 6500,
+      "average_balance": 920,
+      "bounces": 0,
+      "proposed_emi": 6119.55,
+      "foir": 36.06
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "transfer",
+      "salary",
+      "emi",
+      "transfer",
+      "salary",
+      "emi",
+      "transfer"
+    ],
+    "net": [
+      35000,
+      35000,
+      35000
+    ]
+  },
+  "C11": {
+    "split": "test",
+    "decision": "Approve",
+    "facts": {
+      "income": 53000,
+      "existing_emi": 7600,
+      "average_balance": 39282.98,
+      "bounces": 1,
+      "proposed_emi": 15063.51,
+      "foir": 42.76
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "subscription",
+      "bounce",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "subscription",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "subscription",
+      "transfer"
+    ],
+    "net": [
+      53000,
+      53000,
+      53000
+    ]
+  },
+  "C12": {
+    "split": "test",
+    "decision": "Refer",
+    "facts": {
+      "income": 58000,
+      "existing_emi": 8100,
+      "average_balance": 47330.0,
+      "bounces": 0,
+      "proposed_emi": 12239.1,
+      "foir": 35.07
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "transfer"
+    ],
+    "net": [
+      58000,
+      58000,
+      58000
+    ]
+  }
+}
