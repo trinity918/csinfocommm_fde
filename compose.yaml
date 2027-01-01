@@ -1,0 +1,18 @@
+services:
+  creditlens:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      PRIMARY_PROVIDER: ${PRIMARY_PROVIDER:-groq}
+      REVIEW_PASSWORD: ${REVIEW_PASSWORD:-}
+    volumes:
+      - cases:/app/storage
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  cases:
