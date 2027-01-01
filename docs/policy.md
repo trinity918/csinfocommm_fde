@@ -93,3 +93,22 @@ over 24 months at zero interest, the installment is ₹10,000. FOIR equals
 50%. Policy 1.0 passes POL-002 at equality. Policy 2.0 fails it and reduces
 the principal ceiling from ₹240,000 to ₹204,000. If a statement is missing,
 both policies instead require referral.
+
+### Counter-offer
+
+Each assessment also carries a FOIR-only counter-offer. It never changes the
+draft decision or any rule, and the officer decides whether to offer it.
+
+- **Largest principal at the requested tenure**: the principal ceiling above
+  (cap × income − existing EMIs, floored, × annuity factor, floored).
+- **Shortest tenure for the requested principal**: the first whole month in
+  the POL-009 range (6–60) whose unrounded FOIR is within the cap.
+- Rules that a restructure cannot fix (for example income, returns or open
+  issues) are listed as other blockers. With unknown income or existing EMIs
+  there is no counter-offer.
+
+In the worked example under policy 2.0 (45% cap), the largest principal at
+24 months is ₹204,000 (EMI ₹8,500, FOIR 45.00%). The shortest tenure for the
+₹240,000 request is 29 months (EMI ₹8,275.86, FOIR 44.25%). At 28 months the
+EMI of ₹8,571.43 would give 45.24%. Under policy 1.0 no counter-offer is
+needed.

@@ -101,6 +101,83 @@ def affordability(
     return foir, ceiling
 
 
+def counter_offer(income, existing, principal, annual_rate, months, cap_pct,
+                  tenure_range, rules, sources=()):
+    """FOIR-only restructuring options. It never changes the draft decision.
+
+    max_principal: the largest amount at the requested tenure whose FOIR stays
+    within the cap (the floored eligible principal). min_months: the shortest
+    tenure inside the policy range whose FOIR for the requested amount stays
+    within the cap, comparing the unrounded ratio as POL-002 does.
+    """
+    low, high = tenure_range
+    other = [
+        r["id"] for r in rules
+        if r["status"] != "pass" and r["id"] not in ("POL-002", "POL-009")
+    ]
+    offer = {
+        "available": False,
+        "reason": None,
+        "needed": False,
+        "cap_pct": float(_number(cap_pct)),
+        "max_principal": None,
+        "min_months": None,
+        "other_blockers": other,
+        "formula": (
+            "Largest principal: (cap × income − existing EMIs) × annuity factor at the "
+            "requested rate and tenure, floored to paise. Shortest tenure: the first "
+            f"whole month from {low} to {high} whose FOIR for the requested amount is "
+            "within the cap."
+        ),
+        "sources": _unique(sources),
+    }
+    if income is None or existing is None:
+        offer["reason"] = "Income or existing EMIs are unknown."
+        return offer
+    try:
+        return _restructure(offer, income, existing, principal, annual_rate, months,
+                            cap_pct, low, high)
+    except ValueError:
+        offer.update(available=False, needed=False, max_principal=None, min_months=None)
+        offer["reason"] = "Counter-offer could not be computed for these terms."
+        return offer
+
+
+def _restructure(offer, income, existing, principal, annual_rate, months, cap_pct,
+                 low, high):
+    income, existing = _number(income), _money(existing)
+    cap = _number(cap_pct)
+
+    def ratio(payment):
+        return (existing + payment) * 100 / income
+
+    def option(amount, term):
+        payment = emi(amount, annual_rate, term)
+        return payment, float(_round(ratio(payment)))
+
+    offer["available"] = True
+    offer["needed"] = ratio(emi(principal, annual_rate, months)) > cap
+    if low <= months <= high:
+        _, ceiling = affordability(income, existing, 0, annual_rate, months, cap)
+        if ceiling > 0:
+            payment, foir = option(ceiling, months)
+            offer["max_principal"] = {
+                "principal": float(ceiling), "months": months,
+                "emi": float(payment), "foir": foir,
+            }
+    for term in range(low, high + 1):
+        payment = emi(principal, annual_rate, term)
+        if ratio(payment) <= cap:
+            offer["min_months"] = {
+                "months": term, "principal": float(_money(principal)),
+                "emi": float(payment), "foir": float(_round(ratio(payment))),
+            }
+            break
+    if offer["max_principal"] is None and offer["min_months"] is None:
+        offer["reason"] = "No amount or tenure within policy meets the FOIR cap."
+    return offer
+
+
 def _periods(as_of: date, count: int) -> dict[str, tuple[date, date]]:
     end = as_of.replace(day=1) - timedelta(days=1)
     periods = {}
@@ -720,4 +797,9 @@ def assess(
         "rules": rules,
         "issues": issues,
         "note": note,
+        # Additive: computed after the decision and never feeds back into it.
+        "counter_offer": counter_offer(
+            income, existing, terms["principal"], rate, months, cap,
+            (low, high), rules, ratio_refs,
+        ),
     }
