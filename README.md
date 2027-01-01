@@ -32,7 +32,7 @@ The goal is not an AI that approves loans. It is a first draft the officer can c
 ## How it works
 
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph Read["1 · Read (code)"]
         U[PDF upload and marker check] --> X[PyMuPDF text · Tesseract OCR for scans]
         X --> P[Rows, balances and slip lines,<br/>each with a source ID and position]
