@@ -16,14 +16,19 @@ import sqlalchemy as sa
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from .engine import assess, emi
+from .engine import _money, assess, emi
 from .inference import LABELS, Router, Unavailable, configured
 from .pipeline import analyze, read_files
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "data" / "samples"
+try:
+    from data.generate import SCENARIOS
+except ImportError:  # the catalogue text is optional
+    SCENARIOS = {}
+MONEY_FIELDS = ("gross", "deductions", "net", "opening", "closing")
 metadata = sa.MetaData()
 cases = sa.Table(
     "cases",
@@ -71,11 +76,42 @@ class Scenario(Terms):
 
 
 class Edit(BaseModel):
+    """One reviewer action that creates exactly one new revision.
+
+    label "verified": confirm one scanned amount (row_id) or several (row_ids).
+    label "corrected": replace one scanned amount with `value`; `field` picks
+    "amount" or "balance" on a transaction line.
+    Any transaction label: reclassify one transaction (row_id).
+    """
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     version: int = Field(ge=1)
-    row_id: str = Field(min_length=1, max_length=120)
+    row_id: str | None = Field(default=None, min_length=1, max_length=120)
+    row_ids: list[str] | None = Field(default=None, min_length=1, max_length=24)
     label: str
     reason: str = Field(min_length=3, max_length=500)
+    value: float | None = Field(default=None, allow_inf_nan=False, ge=-1e12, le=1e12)
+    field: Literal["amount", "balance"] | None = None
+
+    @model_validator(mode="after")
+    def one_target(self):
+        if (self.row_id is None) == (self.row_ids is None):
+            raise ValueError("Give row_id or row_ids, not both.")
+        if self.row_ids is not None:
+            if self.label != "verified":
+                raise ValueError("Several sources can only be verified together.")
+            if len(set(self.row_ids)) != len(self.row_ids) or any(
+                not 1 <= len(r) <= 120 for r in self.row_ids
+            ):
+                raise ValueError("List each source once.")
+        if (self.value is not None) != (self.label == "corrected"):
+            raise ValueError("A corrected amount needs a value, and only corrections take one.")
+        if self.field is not None and self.label != "corrected":
+            raise ValueError("field applies only to corrections.")
+        return self
+
+    @property
+    def targets(self):
+        return self.row_ids if self.row_ids is not None else [self.row_id]
 
 
 def meaningful(text, minimum):
@@ -118,16 +154,62 @@ def apply_edit(case, edit):
         raise HTTPException(409, "This case changed. Refresh before submitting.")
     docs = case["documents"]
     labels = prior["labels"].copy()
-    key = edit.row_id
-    doc = next((d for d in docs if any(s["id"] == key for s in d["spans"])), None)
-    if not doc:
-        raise HTTPException(422, "Select a source from this case.")
+
+    def owner(source):
+        doc = next((d for d in docs if any(s["id"] == source for s in d["spans"])), None)
+        if not doc:
+            raise HTTPException(422, "Select a source from this case.")
+        return doc
+
+    def scanned(doc, source):
+        return any(s["id"] == source and s["ocr"] for s in doc["spans"])
+
+    key = edit.targets[0]
+    doc = owner(key)
     if edit.label == "verified":
-        if key in doc["verified"] or not any(
-            s["id"] == key and s["ocr"] for s in doc["spans"]
-        ):
-            raise HTTPException(422, "Select an unconfirmed scan.")
-        doc["verified"].append(key)
+        pending = [(owner(k), k) for k in edit.targets]
+        for target_doc, source in pending:
+            if source in target_doc["verified"] or not scanned(target_doc, source):
+                raise HTTPException(422, "Select only unconfirmed scans.")
+        for target_doc, source in pending:
+            target_doc["verified"].append(source)
+    elif edit.label == "corrected":
+        if not scanned(doc, key):
+            raise HTTPException(422, "Only scanned amounts can be corrected.")
+        record, name = None, None
+        for candidate in doc["records"]:
+            for money in MONEY_FIELDS:
+                if candidate["sources"].get(money) == key:
+                    record, name = candidate, money
+            for row in candidate.get("rows", []):
+                if row["id"] == key:
+                    record, name = row, edit.field
+        if record is None or name is None:
+            raise HTTPException(
+                422, "Select a scanned amount. For a transaction line, choose amount or balance."
+            )
+        try:
+            value = _money(edit.value)
+        except ValueError as exc:
+            raise HTTPException(422, "Enter the amount in rupees and paise.") from exc
+        if name in ("gross", "deductions", "net") and value < 0:
+            raise HTTPException(422, "Pay amounts cannot be negative.")
+        if value == _money(record[name]):
+            raise HTTPException(422, "The corrected amount matches the scanned value.")
+        doc.setdefault("corrections", []).append(
+            dict(
+                source=key,
+                field=name,
+                original=record[name],
+                value=float(value),
+                reason=edit.reason,
+                revision=edit.version + 1,
+                created_at=now(),
+            )
+        )
+        record[name] = float(value)
+        if key not in doc["verified"]:
+            doc["verified"].append(key)
     else:
         if edit.label not in LABELS or key not in labels or labels[key] == edit.label:
             raise HTTPException(
@@ -146,7 +228,7 @@ def apply_edit(case, edit):
             result=result,
             provider=prior["provider"],
             model=prior["model"],
-            correction=edit.model_dump(),
+            correction=edit.model_dump(exclude_none=True),
         )
     )
 
@@ -217,6 +299,10 @@ def create_app(folder=None, router=None, password=None):
         return dict(
             status="ok" if router.providers else "unconfigured",
             providers=[p.name for p in router.providers],
+            # Deployed commit: Render sets RENDER_GIT_COMMIT. No secrets here.
+            version=(
+                os.getenv("RENDER_GIT_COMMIT") or os.getenv("APP_VERSION") or "dev"
+            )[:40],
         )
 
     @app.get("/api/samples")
@@ -227,6 +313,7 @@ def create_app(folder=None, router=None, password=None):
             items.append(
                 dict(
                     id=p.parent.name,
+                    scenario=SCENARIOS.get(terms["name"]),
                     name=terms.pop("name"),
                     terms=terms,
                     files=sorted(f.name for f in p.parent.glob("*.pdf")),
@@ -286,6 +373,9 @@ def create_app(folder=None, router=None, password=None):
             sa.func.json_extract(data, "$.versions[#-1].result.decision").label(
                 "decision"
             ),
+            sa.func.json_array_length(data, "$.versions[#-1].result.issues").label(
+                "open_items"
+            ),
         ).order_by(sa.desc("created_at"), cases.c.id)
         with db.connect() as conn:
             items = [dict(row) for row in conn.execute(query).mappings()]
@@ -294,6 +384,7 @@ def create_app(folder=None, router=None, password=None):
             for row in decision_rows(conn):
                 grouped.setdefault(row["case_id"], []).append(row)
         for item in items:
+            item["scenario"] = SCENARIOS.get(item["name"])
             item.update(
                 decision_status(grouped.get(item["id"], []), revisions[item["id"]])
             )
