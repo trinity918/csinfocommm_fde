@@ -543,7 +543,8 @@ def write_case(case):
         "months": case.months,
         "application_date": case.application.isoformat(),
     }
-    (folder / "terms.json").write_text(json.dumps(terms, indent=2) + "\n", encoding="utf8")
+    with open(folder / "terms.json", "w", encoding="utf8", newline="\n") as fh:
+        fh.write(json.dumps(terms, indent=2) + "\n")
     if case.upload == "not_pdf":
         (folder / "statement.pdf").write_bytes(
             b"Account holder: " + case.name.encode() + b"\nThis is a plain text export, not a PDF.\n")
@@ -699,17 +700,20 @@ def main():
     cases = build_cases()
     truth = {}
     for case in cases:
-        write_case(case)
+        check_balances(case)
+        if not args.check:
+            write_case(case)
         ref = reference(case)
         truth[case.cid] = {"split": "holdout", "scenario": case.scenario, **ref}
     blob = json.dumps(truth, ensure_ascii=False, indent=2) + "\n"
     target = HERE / "truth.json"
     if args.check:
-        if target.read_text(encoding="utf8") != blob:
+        if json.loads(target.read_text(encoding="utf8")) != json.loads(blob):
             sys.exit("truth.json differs from the hand-logic reference")
         print("truth.json matches the reference")
         return
-    target.write_text(blob, encoding="utf8")
+    with open(target, "w", encoding="utf8", newline="\n") as fh:
+        fh.write(blob)
     for cid, t in truth.items():
         print(cid, t["decision"], t["facts"], t["rules"] and
               [k for k, v in t["rules"].items() if v != "pass"])
