@@ -192,7 +192,11 @@ def test_returns_and_ambiguous_emi(case):
     case[1]["2026-08-transfer"] = "bounce"
     assert assess(*case)["decision"] == "Reject"
     case[1]["2026-09-emi"] = "other"
-    assert assess(*case)["decision"] == "Refer"
+    # ENG-3: two verified returns still reject; the ambiguous EMI is listed as unknown.
+    result = assess(*case)
+    assert result["decision"] == "Reject"
+    assert result["rules"][1]["status"] == "unknown"
+    assert "Unknown: POL-002" in result["note"]
 
 
 @pytest.mark.parametrize("label", ["salary", "invalid", "uncertain", None])
@@ -271,7 +275,9 @@ def test_unrounded_ratio_changes_decision(case):
     assert "POL-002" in result["note"]
 
 
-def test_short_quarter_requires_one_prior_day(case):
+def test_short_quarter_is_covered_by_the_inclusive_window(case):
+    # ENG-2: on 2026-05-01 the window is 2026-02-01..2026-05-01, which
+    # February to April statements cover without a January day.
     documents, labels, terms = case
     terms["application_date"] = "2026-05-01"
     for i, record in enumerate(documents[0]["records"]):
@@ -283,27 +289,10 @@ def test_short_quarter_requires_one_prior_day(case):
             record["end"] = f"{prefix}-{monthrange(2026, month)[1]}"
             for row in record["rows"]:
                 row["date"] = prefix + row["date"][7:]
-    assert assess(*case)["decision"] == "Refer"
-    documents[0]["spans"].extend({"id": k} for k in ["start", "end", "return"])
-    documents[0]["records"].append(
-        {
-            "kind": "statement",
-            "applicant": "Sample",
-            "month": "2026-01",
-            "start": "2026-01-31",
-            "end": "2026-01-31",
-            "opening": 5100,
-            "closing": 5000,
-            "sources": {"opening": "start", "closing": "end"},
-            "rows": [
-                {"id": "return", "amount": -100, "balance": 5000, "date": "2026-01-31"}
-            ],
-        }
-    )
-    labels["return"] = "bounce"
     result = assess(*case)
     assert result["decision"] == "Approve"
-    assert result["facts"]["bounces"]["value"] == 1
+    assert result["facts"]["bounces"]["value"] == 0
+    assert "2026-02-01" in result["facts"]["bounces"]["formula"]
 
 
 def test_return_sources_obey_ninety_day_boundary(case):
@@ -321,6 +310,13 @@ def test_return_sources_obey_ninety_day_boundary(case):
     assert "old-return" in result["facts"]["average_balance"]["sources"]
     for row in july["rows"][:2]:
         row["date"] = "2026-07-03"
+    # ENG-2: the window is [D-89, D] = 2026-07-04..2026-10-01, so the 3rd is outside.
+    assert assess(*case)["facts"]["bounces"]["value"] == 0
+    moved = july["rows"][:2]
+    del july["rows"][:2]
+    for row, balance in zip(moved, (29900, 30000), strict=True):
+        row.update(date="2026-07-04", balance=balance)
+    july["rows"][2:2] = moved  # after the 3rd's salary and EMI, before the sweep
     result = assess(*case)
     assert result["facts"]["bounces"]["value"] == 1
     assert result["facts"]["bounces"]["sources"] == ["old-return"]

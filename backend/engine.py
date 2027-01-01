@@ -115,10 +115,27 @@ class Evidence:
     unresolved: set = field(default_factory=set)
     reviewed: set = field(default_factory=set)
     refs: dict = field(default_factory=lambda: defaultdict(list))
+    # Sources whose values an open issue puts in doubt. A failing rule that
+    # reads any of them is unknown, not a verified failure.
+    disputed: set = field(default_factory=set)
+    # An issue that cannot be tied to particular sources disputes every
+    # document-derived input.
+    global_dispute: bool = False
 
-    def flag(self, message: str, *refs):
+    def flag(self, message: str, *refs, dispute=True):
         self.issues.append(message)
-        self.refs["problems"].extend(refs)
+        self.refs["problems"].extend(r for r in refs if r)
+        if dispute:
+            if any(refs):
+                self.disputed.update(r for r in refs if r)
+            else:
+                self.global_dispute = True
+
+    def note(self, messages):
+        """Warnings from extraction and screening have no specific source."""
+        messages = list(messages)
+        self.issues.extend(messages)
+        self.global_dispute |= bool(messages)
 
 
 def _index_documents(documents, periods, evidence, name):
@@ -129,7 +146,7 @@ def _index_documents(documents, periods, evidence, name):
     seen = set()
     for doc in documents:
         evidence.reviewed.update(doc.get("reviewed", []))
-        evidence.issues.extend(doc.get("warnings", []))
+        evidence.note(doc.get("warnings", []))
         spans = {s["id"]: s for s in doc["spans"]}
         if seen.intersection(spans):
             evidence.flag("Duplicate source identifiers across files.")
@@ -138,7 +155,7 @@ def _index_documents(documents, periods, evidence, name):
             refs = record["sources"]
             month = record["month"]
             evidence.refs["coverage"].extend(refs.values())
-            evidence.issues.extend(record.get("issues", []))
+            evidence.note(record.get("issues", []))
             if record["kind"] not in ("statement", "slip") or month not in periods:
                 evidence.flag(f"Unexpected document or period {month}.", *refs.values())
                 continue
@@ -187,8 +204,7 @@ RETURN_WORDS = re.compile(
 )
 # Debit wording that usually means a loan obligation. A match never creates
 # an EMI. It only requires a human to confirm any other classification, so
-# a missed obligation cannot silently lower FOIR.
-# Explicit loan wording. A credit card bill is reviewed too, but the engine
+# a missed obligation cannot silently lower FOIR. Explicit loan wording. A credit card bill is reviewed too, but the engine
 # never adds it to FOIR; only rows a person or the model labels emi count.
 EXPLICIT_OBLIGATION = re.compile(
     r"\b(?:emis?|e\.m\.i\.?|eq(?:uated|\.)? monthly|instal{1,2}ments?|instl|inst"
@@ -253,6 +269,7 @@ def _statement(record, start, end, labels, evidence, *, core, since):
         evidence.refs["window"].extend(refs.values())
     last_day = start
     salaries, installments = [], []
+    reconciles = previous is None or previous == running
     for row in record["rows"]:
         source = row["id"]
         day = date.fromisoformat(row["date"])
@@ -272,6 +289,7 @@ def _statement(record, start, end, labels, evidence, *, core, since):
         changes[day] += amount
         running += amount
         if running != _money(row["balance"]):
+            reconciles = False
             evidence.flag(
                 f"Running balance on {day} does not reconcile. Expected ₹{running:,.2f}.",
                 source,
@@ -299,9 +317,15 @@ def _statement(record, start, end, labels, evidence, *, core, since):
             evidence.returns.append(day)
             evidence.refs["bounce"].append(source)
     if running != _money(record["closing"]):
+        reconciles = False
         evidence.flag(
             f"Closing balance for {month} does not reconcile.", refs.get("closing")
         )
+    if not reconciles:
+        # A printed-balance mismatch puts every figure from this month in doubt,
+        # including EMIs, salary credits and returns.
+        evidence.disputed.update(refs.values())
+        evidence.disputed.update(row["id"] for row in record["rows"])
     running = _money(record["opening"])
     for offset in range((end - start).days + 1):
         day = start + timedelta(days=offset)
@@ -322,13 +346,20 @@ def _collect(documents, periods, labels, name, since, as_of):
             since.replace(day=1),
             first - timedelta(days=1),
         )
-    if as_of.day > 1:
-        allowed[as_of.isoformat()[:7]] = (
-            as_of.replace(day=1),
-            as_of - timedelta(days=1),
-        )
+    # The current month may supply the days before the application date, and
+    # the application date itself when a statement covers it.
+    current = as_of.isoformat()[:7]
+    allowed[current] = (as_of.replace(day=1), as_of)
     records = _index_documents(documents, allowed, evidence, name)
     for month, (start, end) in sorted(allowed.items()):
+        statement = records.get(("statement", month))
+        if (
+            month == current
+            and statement
+            and as_of.day > 1
+            and statement.get("end") == (as_of - timedelta(days=1)).isoformat()
+        ):
+            end = as_of - timedelta(days=1)
         slip = records.get(("slip", month))
         if slip and month not in periods:
             evidence.flag(
@@ -351,7 +382,6 @@ def _collect(documents, periods, labels, name, since, as_of):
                 evidence.refs["net"].append(slip["sources"]["net"])
             except (KeyError, ValueError):
                 evidence.flag(f"Check net pay for {month}.", *slip["sources"].values())
-        statement = records.get(("statement", month))
         if statement:
             try:
                 if (
@@ -416,15 +446,22 @@ def _finding(policy, key, passed, observed, threshold, reason, refs):
 
 def _outcome(rules, facts, version):
     blockers = [r for r in rules if r["status"] != "pass"]
-    if any(r["status"] == "unknown" or r["effect"] == "Refer" for r in blockers):
-        decision = "Refer"
-    elif blockers:
+    # A Reject-effect rule failing on verified inputs decides the case, even if
+    # other rules are unknown or only call for referral.
+    if any(r["status"] == "fail" and r["effect"] == "Reject" for r in blockers):
         decision = "Reject"
+    elif blockers:
+        decision = "Refer"
     else:
         decision = "Approve"
+    failed = [r for r in blockers if r["status"] == "fail"]
+    unknown = [r for r in blockers if r["status"] == "unknown"]
     reasons = [
         f"{r['id']} {r['title']} — {r['observed']} (required {r['threshold']})."
-        for r in blockers
+        for r in failed
+    ] + [
+        f"Unknown: {r['id']} {r['title']} — {r['observed']}. {r['reason']}"
+        for r in unknown
     ]
     if not blockers:
         reasons = [f"All {len(rules)} checks passed under policy {version}."]
@@ -461,7 +498,8 @@ def assess(
     needed = policy["POL-006"]["months"]
     periods = _periods(as_of, needed)
     window = policy["POL-003"]["days"]
-    since = as_of - timedelta(days=window)
+    # The window is the `window` calendar days ending on the application date.
+    since = as_of - timedelta(days=window - 1)
     ev = _collect(documents, periods, labels, terms.get("name"), since, as_of)
     refs = ev.refs
     bank_refs = refs["bank"] + refs["core_rows"]
@@ -483,13 +521,21 @@ def assess(
                 "EMI amounts or frequency vary across months. Confirm active obligations.",
                 *refs["emi"],
             )
-    covered = all(since + timedelta(days=i) in ev.days for i in range(window))
+    # Coverage must reach the day before the application. The application day
+    # counts when a supplied statement covers it.
+    last_required = as_of - timedelta(days=1)
+    covered = all(
+        since + timedelta(days=i) in ev.days for i in range((last_required - since).days + 1)
+    )
+    through = as_of if as_of in ev.days else last_required
     bounces = None
-    if covered and not any(since <= d < as_of for d in ev.unresolved):
-        bounces = sum(since <= d < as_of for d in ev.returns)
+    if covered and not any(since <= d <= as_of for d in ev.unresolved):
+        bounces = sum(since <= d <= as_of for d in ev.returns)
     elif not covered:
         ev.flag(
-            f"Statements do not cover the {window} days from {since} through {as_of - timedelta(days=1)}."
+            f"Statements do not cover {since} through {last_required}, the {window}-day "
+            "return window before the application date.",
+            dispute=False,
         )
 
     regular = mismatch = None
@@ -529,7 +575,8 @@ def assess(
         "bounces": _fact(
             bounces,
             "count",
-            f"Returned payments from {since} through {as_of - timedelta(days=1)}.",
+            f"Returned payments from {since} through {through} "
+            f"({window}-day window ending on the application date {as_of}).",
             refs["bounce"] or refs["window"],
         ),
         "proposed_emi": _fact(
@@ -631,7 +678,7 @@ def assess(
             policy,
             "POL-008",
             not issues,
-            f"{len(issues)} unresolved issues",
+            f"{len(issues)} unresolved issue{'' if len(issues) == 1 else 's'}",
             "no unresolved issues",
             " ".join(issues)
             if issues
@@ -648,6 +695,21 @@ def assess(
             [],
         ),
     ]
+    # A rejection stands only on verified, undisputed inputs. Application terms
+    # (no document sources) are never disputed.
+    for rule in rules:
+        sources = set(rule["sources"])
+        if (
+            rule["effect"] == "Reject"
+            and rule["status"] == "fail"
+            and sources
+            and (ev.global_dispute or sources & ev.disputed)
+        ):
+            rule["status"] = "unknown"
+            rule["reason"] = (
+                f"Would fail at {rule['observed']}, but an open issue disputes "
+                "its inputs. Resolve the issue to confirm."
+            )
     decision, note = _outcome(rules, facts, policy_version)
     return {
         "decision": decision,

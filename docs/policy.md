@@ -11,7 +11,7 @@ to 45% to illustrate how an officer can compare policy changes.
 |---|---|---|
 | POL-001 | Median net pay from three monthly slips at least ₹25,000 | Reject |
 | POL-002 | Existing monthly EMIs plus proposed EMI at most 50% of income under 1.0 | Reject |
-| POL-003 | At most one payment return during the 90 days ending before the application date | Reject |
+| POL-003 | At most one payment return in the 90 calendar days ending on, and including, the application date | Reject |
 | POL-004 | Mean daily closing balance of at least ₹5,000 | Refer |
 | POL-005 | Each salary credit differs from that month's slip by at most 5% of slip net | Refer |
 | POL-006 | One complete statement and one slip for each of the three preceding calendar months | Refer |
@@ -19,12 +19,30 @@ to 45% to illustrate how an officer can compare policy changes.
 | POL-008 | Names agree, balances reconcile, and all classifications and document checks are resolved | Refer |
 | POL-009 | Requested tenure from 6 through 60 months | Reject |
 
-Unknown evidence or a failed referral rule takes precedence over a rejection.
-With complete evidence, any failed rejection rule gives a draft Reject. Only a
-full pass gives a draft Approve. A displayed value can be provisional when
-another rule identifies inconsistent evidence. Check the findings before relying
-on the figures. A corrected label triggers a fresh calculation on the same
-source records. It cannot erase a balance discrepancy.
+### How the draft decision is reached
+
+1. A Reject-effect rule (POL-001, POL-002, POL-003, POL-009) that **fails on
+   verified, undisputed inputs** gives a draft **Reject**, even when other rules
+   are unknown or have failed with a Refer effect. The note lists the failed
+   rules first, then every unknown rule, so the officer sees what is still open.
+2. A failing rule's inputs are **disputed** when an open issue touches them:
+   an unconfirmed scanned amount, an unresolved or contradicted transaction
+   classification, a gross-less-deductions mismatch, or a balance that does
+   not reconcile. Every EMI, salary credit and return taken from a statement
+   month with a printed-balance mismatch is disputed. Warnings that cannot be
+   tied to a source (a page that could not be read, instruction-like text, a
+   model and parser disagreement, duplicate identifiers) dispute every
+   document-derived input. A disputed failing rule is reported as **unknown**
+   and the draft becomes **Refer**. Tenure (POL-009) comes from the
+   application and is never disputed.
+3. Otherwise, any unknown rule or failed Refer-effect rule gives a draft
+   **Refer**.
+4. Only a full pass gives a draft **Approve**.
+
+A displayed value can be provisional when another rule identifies
+inconsistent evidence. A corrected label triggers a fresh calculation on the
+same source records. It cannot erase a balance discrepancy. The credit officer
+records the final decision.
 
 ## Reproducible calculations
 
@@ -48,14 +66,20 @@ source records. It cannot erase a balance discrepancy.
   needs review. A return charge represents one return in this format.
   Production data would require lender identifiers, reversal pairing and
   separate events for charges and failed payments.
-- The return window requires full statement coverage. For example, a
-  mid-month application with statements only through the previous month
-  cannot establish a zero count for the intervening days. Supply a supplemental
-  statement from the first of the current month through the day before the
-  application. When three months cover only 89 days, include the preceding
-  month's statement or its final day. Supplemental statements are reconciled
-  and checked for returns. They do not change the three-month average,
-  recurring EMI pattern or salary history.
+- The return window (POL-003) is the 90 calendar days **[D − 89, D]**, where
+  D is the application date. Coverage is complete when the supplied statements
+  cover every day from D − 89 through D − 1. Day D counts when a supplied
+  statement covers it. With less coverage the return count is unknown, so
+  POL-003 is unknown and the draft is Refer. Examples:
+  - Application on 2026-10-01: the window is 2026-07-04 to 2026-10-01. The
+    July–September statements cover it.
+  - Application on 2026-05-01: the window is 2026-02-01 to 2026-05-01. The
+    February–April statements cover it without an earlier month.
+  - Application on 2026-10-15: the window is 2026-07-18 to 2026-10-15. Supply
+    a statement from 2026-10-01 through 2026-10-14 (or 2026-10-15).
+  Supplemental current-month statements are reconciled and checked for
+  returns. They do not change the three-month average, recurring EMI pattern
+  or salary history.
 - Explicit loan, salary or return language that conflicts with a proposed
   label requires human review. Resolving that conflict through a documented
   correction does not bypass direction, balance or completeness checks.
