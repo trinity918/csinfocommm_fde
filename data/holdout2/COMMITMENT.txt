@@ -1,0 +1,8 @@
+CreditLens blind held-out set 2 (HB01-HB11): commit-reveal
+Created by QA (Agent 1), 2027-01-02. Contents withheld until after the frozen evaluation runs.
+sha256 (deterministic USTAR tar of truth.json + cases/**, sorted paths, mtime 0, mode 644, uid/gid 0):
+c301cd0c3ced2846833397acc54a8a79f827f6ad8348deb2306d7da74fa15b7a
+Generator (build2.py) sha256: b7e8c0bbbb204eed6c91f29507c4f8b021294ddde1a1c96399a5c14b2d97b7d8
+11 cases, 34 files (415 KB). Reveal: data/holdout2/{build2.py, truth.json, cases/HBxx/{terms.json,statement.pdf,salary.pdf}}
+Verify after reveal: python data/holdout2/build2.py data/holdout2 --digest   (must print the sha256 above)
+Also: sha256sum data/holdout2/build2.py
