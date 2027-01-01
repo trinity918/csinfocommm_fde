@@ -39,6 +39,24 @@ files = sa.Table(
     sa.Column("doc", sa.String, primary_key=True),
     sa.Column("content", sa.LargeBinary, nullable=False),
 )
+# Officer decisions are append-only. One decision per case revision. A later
+# revision keeps older decisions in the history but marks them superseded.
+decisions = sa.Table(
+    "decisions",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    sa.Column("case_id", sa.String, nullable=False, index=True),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.Column("final_decision", sa.String, nullable=False),
+    sa.Column("draft_decision", sa.String, nullable=False),
+    sa.Column("override", sa.Boolean, nullable=False),
+    sa.Column("rationale", sa.String, nullable=False),
+    sa.Column("integrity_override_reason", sa.String),
+    sa.Column("open_issues", sa.Integer, nullable=False),
+    sa.Column("officer", sa.String, nullable=False),
+    sa.Column("recorded_at", sa.String, nullable=False),
+    sa.UniqueConstraint("case_id", "revision"),
+)
 
 
 class Terms(BaseModel):
@@ -58,6 +76,21 @@ class Edit(BaseModel):
     row_id: str = Field(min_length=1, max_length=120)
     label: str
     reason: str = Field(min_length=3, max_length=500)
+
+
+def meaningful(text, minimum):
+    """Enough characters and at least three distinct words."""
+    text = " ".join(text.split())
+    return len(text) >= minimum and len(set(text.casefold().split())) >= 3
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    revision: int = Field(ge=1)
+    final_decision: Literal["approve", "reject", "refer"]
+    rationale: str = Field(min_length=3, max_length=2000)
+    officer: str = Field(min_length=2, max_length=100)
+    integrity_override_reason: str | None = Field(default=None, max_length=2000)
 
 
 def now():
@@ -192,6 +225,39 @@ def create_app(folder=None, router=None, password=None):
             return FileResponse(SAMPLES / sid / filename, media_type="application/pdf")
         raise HTTPException(404, "Sample unavailable.")
 
+    def decision_rows(conn, cid=None):
+        query = sa.select(decisions).order_by(decisions.c.case_id, decisions.c.id)
+        if cid is not None:
+            query = query.where(decisions.c.case_id == cid)
+        return [dict(row) for row in conn.execute(query).mappings()]
+
+    def decision_status(rows, revision):
+        """pending: none yet. decided: recorded for the current revision.
+        superseded: only older revisions were decided, so decide again."""
+        latest = rows[-1] if rows else None
+        if latest is None:
+            return dict(
+                decision_status="pending",
+                final_decision=None,
+                decided_by=None,
+                decided_at=None,
+                decided_revision=None,
+            )
+        return dict(
+            decision_status="decided" if latest["revision"] == revision else "superseded",
+            final_decision=latest["final_decision"],
+            decided_by=latest["officer"],
+            decided_at=latest["recorded_at"],
+            decided_revision=latest["revision"],
+        )
+
+    def with_decisions(case, conn):
+        rows = decision_rows(conn, case["id"])
+        revision = case["versions"][-1]["number"]
+        case["decisions"] = [dict(r, current=r["revision"] == revision) for r in rows]
+        case.update(decision_status(rows, revision))
+        return case
+
     @app.get("/api/cases")
     def queue():
         # Project the queue fields in SQLite. Full evidence and history belong
@@ -207,15 +273,29 @@ def create_app(folder=None, router=None, password=None):
             ),
         ).order_by(sa.desc("created_at"), cases.c.id)
         with db.connect() as conn:
-            return [dict(row) for row in conn.execute(query).mappings()]
+            items = [dict(row) for row in conn.execute(query).mappings()]
+            revisions = dict(conn.execute(sa.select(cases.c.id, cases.c.revision)).all())
+            grouped = {}
+            for row in decision_rows(conn):
+                grouped.setdefault(row["case_id"], []).append(row)
+        for item in items:
+            item.update(
+                decision_status(grouped.get(item["id"], []), revisions[item["id"]])
+            )
+        return items
 
-    @app.get("/api/cases/{cid}")
-    def get_case(cid: str):
+    def load_case(cid):
         with db.connect() as conn:
             case = conn.scalar(sa.select(cases.c.data).where(cases.c.id == cid))
         if not case:
             raise HTTPException(404, "Case not found.")
         return case
+
+    @app.get("/api/cases/{cid}")
+    def get_case(cid: str):
+        case = load_case(cid)
+        with db.connect() as conn:
+            return with_decisions(case, conn)
 
     @app.get("/api/cases/{cid}/documents/{doc}")
     def source(cid: str, doc: str):
@@ -300,11 +380,11 @@ def create_app(folder=None, router=None, password=None):
                     for d, (_, b) in zip(docs, raw)
                 ],
             )
-        return case
+            return with_decisions(case, conn)
 
     @app.post("/api/cases/{cid}/corrections")
     def correct(cid: str, edit: Edit):
-        case = get_case(cid)
+        case = load_case(cid)
         apply_edit(case, edit)
         with db.begin() as conn:
             changed = conn.execute(
@@ -316,11 +396,79 @@ def create_app(folder=None, router=None, password=None):
                 raise HTTPException(
                     409, "Another correction was saved. Refresh to review."
                 )
-        return case
+            return with_decisions(case, conn)
+
+    @app.post("/api/cases/{cid}/decision", status_code=201)
+    def decide(cid: str, decision: Decision):
+        """Record the credit officer's final, immutable decision for one revision."""
+        case = load_case(cid)
+        latest = case["versions"][-1]
+        # Stale or repeated submissions are refused before content validation.
+        if decision.revision != latest["number"]:
+            raise HTTPException(
+                409, "The assessment changed. Refresh and review the latest revision."
+            )
+        with db.connect() as conn:
+            if any(r["revision"] == decision.revision for r in decision_rows(conn, cid)):
+                raise HTTPException(
+                    409,
+                    "A decision is already recorded for this revision. It cannot be changed.",
+                )
+        result = latest["result"]
+        draft = result["decision"].casefold()
+        override = decision.final_decision != draft
+        if override and not meaningful(decision.rationale, 20):
+            raise HTTPException(
+                422,
+                f"Explain in at least 20 characters and three words why the draft "
+                f"{result['decision']} becomes {decision.final_decision}.",
+            )
+        issues = result.get("issues", [])
+        integrity = decision.integrity_override_reason or None
+        if decision.final_decision == "approve" and issues:
+            if not integrity or not meaningful(integrity, 20):
+                count = len(issues)
+                raise HTTPException(
+                    422,
+                    f"{count} unresolved issue{'' if count == 1 else 's'} or unconfirmed "
+                    "scans remain. Resolve them, or give an integrity override reason "
+                    "of at least 20 characters to approve.",
+                )
+        elif decision.final_decision != "approve" or not issues:
+            integrity = None
+        record = dict(
+            case_id=cid,
+            revision=decision.revision,
+            final_decision=decision.final_decision,
+            draft_decision=draft,
+            override=override,
+            rationale=" ".join(decision.rationale.split()),
+            integrity_override_reason=integrity,
+            open_issues=len(issues),
+            officer=" ".join(decision.officer.split()),
+            recorded_at=now(),
+        )
+        try:
+            with db.begin() as conn:
+                current = conn.scalar(
+                    sa.select(cases.c.revision).where(cases.c.id == cid)
+                )
+                if decision.revision != current or current != latest["number"]:
+                    raise HTTPException(
+                        409,
+                        "The assessment changed. Refresh and review the latest revision.",
+                    )
+                conn.execute(decisions.insert().values(**record))
+        except sa.exc.IntegrityError as exc:
+            raise HTTPException(
+                409, "A decision is already recorded for this revision. It cannot be changed."
+            ) from exc
+        with db.connect() as conn:
+            return with_decisions(case, conn)
 
     @app.post("/api/cases/{cid}/simulate")
     def simulate(cid: str, scenario: Scenario):
-        case = get_case(cid)
+        case = load_case(cid)
         terms = {**case["terms"], **scenario.model_dump(exclude={"policy_version"})}
         try:
             return assess(
