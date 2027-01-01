@@ -2,7 +2,9 @@
 
 CreditLens helps a credit officer review a fictional personal-loan application. Upload synthetic bank statements and payslips to inspect income, existing EMIs, daily balances, returned payments, and the findings behind a draft approval, rejection, or referral. A source-backed correction creates a new assessment and keeps the original decision history.
 
-**Live review workspace** · [CreditLens on Render](https://creditlens-fde-918.onrender.com). Sign in as `reviewer` using the password shared privately. The free service can take about a minute to wake and clears stored cases on restart.
+**Live review workspace** · [CreditLens on Render](https://creditlens-fde-918.onrender.com). Sign in as `reviewer` using the password shared privately. The free service can take about a minute to wake and clears stored cases on restart. See the [deployment guide](docs/deployment.md).
+
+**Demo** · [Download the 3:25 walkthrough](https://github.com/trinity918/csinfocommm_fde/releases/download/v1.0.0/creditlens-demo.mp4).
 
 ## Run locally
 
@@ -57,7 +59,7 @@ npm run test:e2e
 | Gemini 3.1 Flash-Lite | 6 / 6 | 87 / 87 | 1.00 | 3.66 s | 2,670 / 1,117 |
 | Groq GPT-OSS 120B | 6 / 6 | 87 / 87 | 1.00 | 1.22 s | 3,299 / 1,743 |
 
-All three runs matched 36 financial fields and 18 net-pay source lines. The [evaluation reports](evaluation/) include per-class precision and recall, timings, and token usage. These runs fit within free quotas. Docker used approximately 155 MiB at idle after loading a test case.
+All three cloud runs matched 36 financial fields and 18 net-pay source lines. The [evaluation reports](evaluation/) include per-class precision and recall, timings, and token usage. These runs fit within free quotas. The local Docker service used 155–169 MiB at idle in two test runs. The image reported 215 MB of registry content.
 
 ## Limits
 
