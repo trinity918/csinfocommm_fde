@@ -174,7 +174,10 @@ def verify_case(client, provider):
     case = response.json()
     original = case["versions"][0]
     path = "/api/cases/" + case["id"]
-    assert original["provider"] == provider
+    if isinstance(provider, str):
+        assert original["provider"] == provider
+    else:
+        assert original["provider"] in provider, original["provider"]
     assert original["input_tokens"] > 0
     assert original["result"]["decision"] == "Approve", original["result"]
     facts = original["result"]["facts"]
@@ -265,5 +268,7 @@ def test_public_unseen_loan():
         auth=("reviewer", os.environ["CREDITLENS_REVIEW_PASSWORD"]),
         timeout=90,
     ) as client:
-        assert client.get("/api/health").json()["status"] == "ok"
-        verify_case(client, "groq")
+        health = client.get("/api/health").json()
+        assert health["status"] == "ok"
+        # The hosted primary is configurable (Gemini by default, Groq as fallback).
+        verify_case(client, {"gemini", "groq"} & set(health["providers"]))

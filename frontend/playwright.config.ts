@@ -1,13 +1,44 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
-const baseURL = process.env.CREDITLENS_URL ?? 'http://127.0.0.1:8000'
-const password = process.env.CREDITLENS_REVIEW_PASSWORD
+// Two modes:
+// 1. CREDITLENS_URL set: test that running service (local or hosted). Nothing is started.
+// 2. CREDITLENS_URL unset: build the UI and start a disposable local API on port 8123
+//    with fresh case storage and usage limits raised for the test run.
+//    From frontend/:  npm ci && npx playwright install chromium && npm run test:e2e
+//    Needs the Python requirements, GROQ_API_KEY/GEMINI_API_KEY, and Tesseract
+//    (set TESSERACT_CMD=wsl.exe on Windows if Tesseract lives in WSL).
+//    CREDITLENS_PYTHON picks the interpreter (default "python").
+const external = process.env.CREDITLENS_URL
+const baseURL = external ?? 'http://127.0.0.1:8123'
+const password = external ? process.env.CREDITLENS_REVIEW_PASSWORD : undefined
+const python = process.env.CREDITLENS_PYTHON ?? 'python'
 
 export default defineConfig({
   testDir: 'tests',
   timeout: 180_000,
   workers: 1,
   expect: { timeout: 12_000 },
+  webServer: external
+    ? undefined
+    : {
+        command: `npm --prefix frontend run build && "${python}" -m uvicorn backend.main:create_app --factory --host 127.0.0.1 --port 8123 --no-access-log`,
+        cwd: '..',
+        url: 'http://127.0.0.1:8123/api/health',
+        reuseExistingServer: false,
+        timeout: 240_000,
+        stdout: 'ignore',
+        stderr: 'pipe',
+        env: {
+          ...(process.env as Record<string, string>),
+          STORAGE_DIR: join(tmpdir(), `creditlens-e2e-${Date.now()}`),
+          REVIEW_PASSWORD: '',
+          UPLOAD_LIMIT_PER_MINUTE: '1000',
+          ANALYSES_PER_HOUR: '1000',
+          INFERENCE_CALLS_PER_MINUTE: '20',
+        },
+      },
   use: {
     baseURL,
     httpCredentials: password
