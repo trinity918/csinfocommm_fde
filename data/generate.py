@@ -206,7 +206,7 @@ def slip(doc, case, month):
                 (65, "वेतन पर्ची"),
                 (135, f"Employee: {case.name}"),
                 (190, f"Pay month: 2026-{month:02}"),
-                (262, "सकल वेतन: 62,000.00"),
+                (262, f"सकल वेतन: {case.pay + 4000:,.2f}"),
                 (320, "कटौती: 4,000.00"),
                 (385, f"शुद्ध वेतन: {case.pay:,.2f}"),
                 (665, "SYNTHETIC SAMPLE / INR"),
@@ -215,11 +215,12 @@ def slip(doc, case, month):
                     pdf.Rect(40, y, 572, y + 58),
                     f'<p style="font-size:20pt;margin:0">{text}</p>',
                 )
-            page = doc.new_page(width=612, height=792)
-            page.insert_image(
-                page.rect,
-                stream=source.get_pixmap(dpi=240, colorspace=pdf.csGRAY).tobytes(),
-            )
+            scan = source.get_pixmap(dpi=240, colorspace=pdf.csGRAY).tobytes()
+            # Converting the image to a PDF page keeps resource names fixed,
+            # so regeneration is byte-for-byte identical.
+            with pdf.open(stream=scan, filetype="png") as image:
+                with pdf.open(stream=image.convert_to_pdf(), filetype="pdf") as page:
+                    doc.insert_pdf(page)
         return
     alt = case.layout == "B"
     page = sheet(
