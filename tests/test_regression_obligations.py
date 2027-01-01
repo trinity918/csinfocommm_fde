@@ -174,3 +174,29 @@ def test_credit_card_bill_is_reviewed_but_not_counted():
     confirmed = assess(docs, labels, terms)
     assert confirmed["decision"] == "Approve"
     assert confirmed["facts"]["existing_emi"]["value"] == 0
+
+
+# QA-19: instant transfers and cover or membership mandates are not loans.
+@pytest.mark.parametrize(
+    "memo",
+    ["IMPS INST TRANSFER TO SELF", "AUTO DEBIT PERSONAL ACCIDENT COVER", "ECS HOME GYM MEMBERSHIP"],
+)
+def test_qa19_false_positives(memo):
+    assert assess(*build(memo, "other"))["decision"] == "Approve"
+
+
+# QA-21: the return window never starts before the evidence months, so a
+# policy whose window is longer than the shortest run of months is refused.
+def test_qa21_policy_window_must_fit_the_evidence_months(monkeypatch):
+    import backend.engine as engine
+
+    original = engine.yaml.safe_load
+
+    def longer(text):
+        policy = original(text)
+        policy["rules"]["POL-003"]["days"] = 91
+        return policy
+
+    monkeypatch.setattr(engine.yaml, "safe_load", longer)
+    with pytest.raises(ValueError, match="Return window"):
+        engine.load_policy("1.0")

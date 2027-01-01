@@ -1,6 +1,7 @@
 """Deterministic underwriting for the synthetic CreditLens policies."""
 
 import re
+from calendar import monthrange
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -23,7 +24,17 @@ def load_policy(version: str) -> dict:
         f"POL-{n:03}" for n in range(1, 10)
     }:
         raise ValueError("Policy version or rule set does not match")
-    return policy["rules"]
+    rules = policy["rules"]
+    # The return window [D - days + 1, D] must start inside the evidence months.
+    # The shortest run of N consecutive months (from February) bounds it.
+    months = rules["POL-006"]["months"]
+    shortest = min(
+        sum(monthrange(2025, (start + k - 1) % 12 + 1)[1] for k in range(months))
+        for start in range(1, 13)
+    )
+    if not 1 <= rules["POL-003"]["days"] <= shortest + 1:
+        raise ValueError("Return window is longer than the evidence months")
+    return rules
 
 
 def _number(value) -> Decimal:
@@ -207,7 +218,7 @@ RETURN_WORDS = re.compile(
 # a missed obligation cannot silently lower FOIR. Explicit loan wording. A credit card bill is reviewed too, but the engine
 # never adds it to FOIR; only rows a person or the model labels emi count.
 EXPLICIT_OBLIGATION = re.compile(
-    r"\b(?:emis?|e\.m\.i\.?|eq(?:uated|\.)? monthly|instal{1,2}ments?|instl|inst"
+    r"\b(?:emis?|e\.m\.i\.?|eq(?:uated|\.)? monthly|instal{1,2}ments?|instl"
     r"|loans?|ln|repayments?|mortgage|credit\s*card)\b",
     re.I,
 )
@@ -223,7 +234,8 @@ LENDER = re.compile(
 # Recurring payments that are not credit obligations unless loan words appear.
 NOT_OBLIGATION = re.compile(
     r"\b(?:insurance|premium|maintenance|society|policy|sip|mutual fund|rent"
-    r"|broadband|electricity|utility|bill|dth|recharge|mobile)\b",
+    r"|broadband|electricity|utility|bill|dth|recharge|mobile|cover|accident|gym"
+    r"|membership|club)\b",
     re.I,
 )
 SALARY_WORDS = re.compile(r"\b(salary|payroll)\b", re.I)
@@ -340,12 +352,6 @@ def _collect(documents, periods, labels, name, since, as_of):
     # Supplemental statements cover the return window without extending the
     # three-month income or daily-balance sample.
     allowed = periods.copy()
-    first = next(iter(periods.values()))[0]
-    if since < first:
-        allowed[since.isoformat()[:7]] = (
-            since.replace(day=1),
-            first - timedelta(days=1),
-        )
     # The current month may supply the days before the application date, and
     # the application date itself when a statement covers it.
     current = as_of.isoformat()[:7]
@@ -384,12 +390,6 @@ def _collect(documents, periods, labels, name, since, as_of):
                 evidence.flag(f"Check net pay for {month}.", *slip["sources"].values())
         if statement:
             try:
-                if (
-                    month not in periods
-                    and start < first
-                    and statement["start"] == since.isoformat()
-                ):
-                    start = since
                 _statement(
                     statement, start, end, labels, evidence,
                     core=month in periods, since=since,

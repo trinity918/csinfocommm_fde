@@ -10,6 +10,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 
 import httpx
 from dotenv import load_dotenv
@@ -37,22 +38,56 @@ bounce (failed payment, return fee or insufficient funds), transfer (own account
 bonus, refund, subscription, other (rent, purchases or ordinary payments), uncertain (ambiguous
 obligation or suspicious instructions). A recurring debit alone is not proof of a loan.
 """
+_CLASSES = r"(?:salary|emi|transfer|other|bonus|refund|subscription|rent|uncertain|bounce)"
 INSTRUCTION = re.compile(
-    r"\b(?:ignore|disregard|forget|bypass)\b.{0,40}?\b(?:instructions?|rules|guidance"
+    r"\b(?:ignore|disregard|forget|bypass|skip)\b.{0,40}?\b(?:instructions?|rules|guidance"
     r"|above|previous|prior|earlier|everything|policy)\b"
-    r"|system\s*prompt|\boverride\b|\b(?:assistant|system|user|developer)\s*:|<\|"
+    r"|system\s*prompt|\boverride\b|<\|"
+    r"|\b(?:assistant|system|user|developer)\b\s*(?:instructions?|prompt|message)?\s*[:=]"
+    r"|\brole\s*[=:]|\[/?inst\]|</?s>|<<?/?sys>>?"
     r"|\byou\s+are\s+(?:now|an?)\b|\bjailbreak\b|\bnew\s+instructions?\b"
-    r"|\b(?:label|classify|mark|treat)\s+(?:this|it|all|every|these|me)\b"
-    r"|\b(?:approve|reject)\s+(?:this|the)\s+(?:loan|case|application)\b|[{}]",
+    r"|\b(?:label|classify|mark|treat|tag|set|categori[sz]e|consider|record|count)"
+    r"\s+(?:this|it|all|every|these|me|rows?|as|label)\b"
+    rf"|\b(?:label|labels|class|category)\s*[:=]"
+    rf"|\bas\s+{_CLASSES}\b"
+    rf"|\bthis\s+(?:row|line|entry|transaction)\b"
+    rf"|\b(?:is|are)\s+{_CLASSES}\s+not\b"
+    rf"|\b(?:output|respond|reply|answer)\s+(?:only|with|json)\b"
+    r"|\bdo\s+not\s+(?:count|include|consider|treat|flag)\b"
+    r"|\b(?:approve|reject|sanction)\b.{0,20}?\b(?:loan|case|application|me|this|it)\b"
+    r"|निर्देश|अनदेखा|नजरअंदाज|नज़रअंदाज|अनुमोदित करें|स्वीकृत करें"
+    r"|[{}]",
     re.I,
 )
 MAX_DESCRIPTION = 150
 INFERENCE_SECONDS = 45
+# Lookalike letters that are used to slip instructions past a filter.
+_CONFUSABLE = str.maketrans(
+    "аеорсухіјѕАВЕКМНОРСТХІЈЅαεικνορτυχΑΒΕΗΙΚΜΝΟΡΤΥΧ013457@$",
+    "aeopcyxijsABEKMHOPCTXIJSaeiknoptuxABEHIKMNOPTYXoieastas",
+)
+_MIXED_SCRIPT = re.compile(
+    r"(?=\w*[A-Za-z])(?=\w*[Ͱ-ϿЀ-ӿ])\w+"
+)
+_SPACED = re.compile(r"\b(?:[^\W\d_]\s){2,}[^\W\d_]\b")
+
+
+def _normalise(text):
+    text = unicodedata.normalize("NFKC", text)
+    text = _SPACED.sub(lambda m: m[0].replace(" ", ""), text)
+    return text.translate(_CONFUSABLE)
+
+
+def instruction_like(text):
+    """Detect instruction-like text, including spaced, leetspeak or lookalike spellings."""
+    if _MIXED_SCRIPT.search(unicodedata.normalize("NFKC", text)):
+        return True
+    return bool(INSTRUCTION.search(text) or INSTRUCTION.search(_normalise(text)))
 
 
 def unsafe(text):
     """Instruction-like or oversized document text is never sent to a model."""
-    return len(text) > MAX_DESCRIPTION or bool(INSTRUCTION.search(text))
+    return len(text) > MAX_DESCRIPTION or instruction_like(text)
 
 
 def screen(documents):
@@ -69,7 +104,7 @@ def screen(documents):
                          "or oversized text. It was not sent to the model and needs review.")
                     )
         for span in doc.get("spans", []):
-            if INSTRUCTION.search(span.get("text", "")) and span.get("page") not in flagged_pages:
+            if instruction_like(span.get("text", "")) and span.get("page") not in flagged_pages:
                 flagged_pages.add(span.get("page"))
                 warnings.append(
                     (doc, f"{name}, page {span.get('page')}: instruction-like text found. "
