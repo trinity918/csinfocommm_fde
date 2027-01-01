@@ -1,0 +1,11 @@
+version: "2.0"
+rules:
+  POL-001: {title: Monthly net income, min: 25000, effect: Reject}
+  POL-002: {title: Fixed obligations ratio, max: 45, effect: Reject}
+  POL-003: {title: Returned payments, days: 90, max: 1, effect: Reject}
+  POL-004: {title: Average daily balance, min: 5000, effect: Refer}
+  POL-005: {title: Payslip and credit variance, max: 5, effect: Refer}
+  POL-006: {title: Full months of evidence, months: 3, effect: Refer}
+  POL-007: {title: Salary regularity, credits_per_month: 1, effect: Refer}
+  POL-008: {title: Evidence integrity, effect: Refer}
+  POL-009: {title: Loan tenure, min: 6, max: 60, effect: Reject}
