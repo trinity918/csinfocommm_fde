@@ -126,3 +126,46 @@ def test_assessment_versions_record_schema(tmp_path, samples):
     client = TestClient(create_app(tmp_path, Router([groq], httpx.MockTransport(echo)), ""))
     case = upload(client, samples / "C01").json()
     assert case["versions"][0]["schema"] == ASSESSMENT_SCHEMA
+
+
+# QA-27 ------------------------------------------------------------------
+
+def test_error_and_refusal_responses_carry_security_headers(tmp_path, samples, monkeypatch):
+    client = TestClient(
+        create_app(tmp_path, Router([groq], httpx.MockTransport(echo)), "local-secret-123"),
+        raise_server_exceptions=False,
+    )
+    refused = client.get("/api/cases")
+    assert refused.status_code == 401
+    assert "frame-ancestors 'none'" in refused.headers["content-security-policy"]
+    client.auth = ("reviewer", "local-secret-123")
+    case = upload(client, samples / "C01").json()
+    monkeypatch.setattr("backend.main.assess", lambda *a, **k: 1 / 0)
+    broken = client.post(f"/api/cases/{case['id']}/simulate",
+                         json={"principal": 100000, "annual_rate": 10, "months": 24})
+    assert broken.status_code == 500
+    for header in ("content-security-policy", "x-content-type-options", "x-frame-options",
+                   "referrer-policy", "cache-control"):
+        assert header in broken.headers
+    too_big = client.post("/api/cases", headers={"content-length": "999999999"})
+    assert too_big.status_code == 413 and "x-content-type-options" in too_big.headers
+
+
+def test_refused_uploads_do_not_use_the_hourly_budget(tmp_path, samples, monkeypatch):
+    monkeypatch.setenv("ANALYSES_PER_HOUR", "1")
+    client = TestClient(create_app(tmp_path, Router([groq], httpx.MockTransport(echo)), ""))
+    folder = samples / "C01"
+    terms = json.loads((folder / "terms.json").read_text())
+    for _ in range(3):
+        bad = client.post("/api/cases", data={**terms, "synthetic": "true"},
+                          files=[("files", ("x.pdf", b"not a pdf", "application/pdf"))])
+        assert bad.status_code == 422
+    assert upload(client, folder).status_code == 201
+    assert upload(client, samples / "C02").status_code == 429
+
+
+def test_docker_command_hides_the_server_header():
+    from pathlib import Path
+
+    dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
+    assert "--no-server-header" in dockerfile

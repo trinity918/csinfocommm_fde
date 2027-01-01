@@ -22,4 +22,4 @@ USER reviewer
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD python -c "import json,os,sys,urllib.request; r=urllib.request.urlopen('http://127.0.0.1:'+os.getenv('PORT','8000')+'/api/health',timeout=3); sys.exit(json.load(r).get('status') != 'ok')"
-CMD ["sh","-c","exec uvicorn backend.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000} --no-access-log"]
+CMD ["sh","-c","exec uvicorn backend.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000} --no-access-log --no-server-header"]

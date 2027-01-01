@@ -148,6 +148,31 @@ def terms_error(exc: ValidationError) -> str:
     return " ".join(FIELD_RULES.get(f, f"{f} is invalid.") for f in fields)
 
 
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; img-src 'self' blob: data:; style-src 'self' "
+    "'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'; "
+    "object-src 'none'; base-uri 'none'; form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+
+
+def secure(request, response):
+    """Security headers for every response, including generated errors."""
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=(), payment=()"
+    )
+    if request.headers.get("x-forwarded-proto") == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    if request.url.path.startswith("/api"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def now():
     return datetime.now(UTC).isoformat()
 
@@ -270,8 +295,9 @@ def create_app(folder=None, router=None, password=None):
             "Unhandled error on %s %s: %s", request.method, request.url.path,
             type(exc).__name__,
         )
-        return JSONResponse(
-            {"detail": "Unexpected server error. Nothing was changed."}, 500
+        return secure(
+            request,
+            JSONResponse({"detail": "Unexpected server error. Nothing was changed."}, 500),
         )
     gate = threading.Lock()
 
@@ -284,51 +310,34 @@ def create_app(folder=None, router=None, password=None):
                 request.headers.get("authorization", "").encode(),
                 f"Basic {token}".encode(),
             ):
-                return Response(
+                return secure(request, Response(
                     status_code=401,
                     headers={"WWW-Authenticate": 'Basic realm="CreditLens"'},
-                )
+                ))
         if request.method == "POST":
             if request.headers.get("sec-fetch-site") == "cross-site":
-                return Response(status_code=403)
+                return secure(request, Response(status_code=403))
             length = request.headers.get("content-length", "")
             maximum = 16_000_000 if path == "/api/cases" else 4096
             if not length.isdigit() or len(length) > 9 or int(length) > maximum:
-                return JSONResponse(
+                return secure(request, JSONResponse(
                     {"detail": "Missing length or upload limit exceeded."}, 413
-                )
+                ))
             if path == "/api/cases":
                 t = time.monotonic()
                 while recent and recent[0] < t - 60:
                     recent.popleft()
                 if len(recent) >= uploads_per_minute:
-                    return JSONResponse(
+                    return secure(request, JSONResponse(
                         {
                             "detail": f"Too many uploads (limit {uploads_per_minute} "
                             "per minute). Retry in a minute."
                         },
                         429,
-                    )
+                    ))
                 recent.append(t)
         response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' blob: data:; style-src 'self' "
-            "'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'; "
-            "object-src 'none'; base-uri 'none'; form-action 'self'; "
-            "frame-ancestors 'none'"
-        )
-        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
-        response.headers["Permissions-Policy"] = (
-            "camera=(), microphone=(), geolocation=(), payment=()"
-        )
-        if request.headers.get("x-forwarded-proto") == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        if path.startswith("/api"):
-            response.headers["Cache-Control"] = "no-store"
-        return response
+        return secure(request, response)
 
     @app.get("/api/health")
     def health():
@@ -504,8 +513,6 @@ def create_app(folder=None, router=None, password=None):
                 )
         if not gate.acquire(blocking=False):
             raise HTTPException(429, "A case is processing. Retry in a moment.")
-        with analysis_lock:
-            analyses.append(time.monotonic())
         try:
             terms = dict(
                 **values,
@@ -517,6 +524,9 @@ def create_app(folder=None, router=None, password=None):
                 for f in uploads
             ]
             docs, images = read_files(raw)
+            # Only accepted documents use the hourly analysis budget.
+            with analysis_lock:
+                analyses.append(time.monotonic())
             outcome = analyze(router, docs, images, terms)
         except Unavailable as e:
             raise HTTPException(503, str(e)) from e
