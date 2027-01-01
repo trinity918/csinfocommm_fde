@@ -182,18 +182,33 @@ CREDITS = {"salary", "bonus", "refund"}
 DEBITS = {"emi", "bounce", "subscription"}
 
 
+RETURN_WORDS = re.compile(
+    r"\b(return(?:ed)?|rtn|bounce[d]?|insufficient funds|dishonou?red)\b", re.I
+)
+# Debit wording that usually means a loan obligation. A match never creates
+# an EMI. It only requires a human to confirm any other classification, so
+# a missed obligation cannot silently lower FOIR.
+_MANDATE = r"(?:nach|ecs|ach|e-?mandate|standing instruction)"
+_LOAN_KIND = (
+    r"(?:fin|finance|financial|car|vehicle|home|housing|personal|two[ -]?wheeler"
+    r"|consumer durable|lending|mortgage)"
+)
+OBLIGATION_WORDS = re.compile(
+    rf"\b(?:emis?|e\.m\.i\.?|equated monthly|instal{{1,2}}ments?|loans?|repayments?"
+    rf"|mortgage|{_MANDATE}\b.*\b{_LOAN_KIND})\b",
+    re.I,
+)
+SALARY_WORDS = re.compile(r"\b(salary|payroll)\b", re.I)
+
+
 def _contradiction(row, label):
     """Clear conflicting language requires review. It never creates a label."""
     text = row.get("description", "")
-    if re.search(
-        r"\b(return(?:ed)?|bounce[d]?|insufficient funds|dishonou?red)\b",
-        text,
-        re.IGNORECASE,
-    ):
+    if RETURN_WORDS.search(text):
         return label != "bounce"
-    if re.search(r"\b(emi|loan repayment|loan instal{1,2}ment)\b", text, re.IGNORECASE):
+    if _number(row.get("amount", 0)) < 0 and OBLIGATION_WORDS.search(text):
         return label != "emi"
-    if re.search(r"\b(salary|payroll)\b", text, re.IGNORECASE):
+    if SALARY_WORDS.search(text):
         return label != "salary"
     return False
 
