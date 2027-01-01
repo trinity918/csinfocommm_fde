@@ -50,7 +50,17 @@ source records. It cannot erase a balance discrepancy.
   separate events for charges and failed payments.
 - The return window requires full statement coverage. For example, a
   mid-month application with statements only through the previous month
-  cannot establish a zero count for the intervening days. It must be referred.
+  cannot establish a zero count for the intervening days. Supply a supplemental
+  statement from the first of the current month through the day before the
+  application. When three months cover only 89 days, include the preceding
+  month's statement or its final day. Supplemental statements are reconciled
+  and checked for returns. They do not change the three-month average,
+  recurring EMI pattern or salary history.
+- Explicit loan, salary or return language that conflicts with a proposed
+  label requires human review. Resolving that conflict through a documented
+  correction does not bypass direction, balance or completeness checks.
+  On scans, check every monetary field against the image. On payslips, gross
+  earnings less deductions must equal net pay.
 
 ## Worked example
 

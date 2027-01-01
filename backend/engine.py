@@ -1,7 +1,12 @@
 """Deterministic underwriting for the synthetic CreditLens policies."""
 
-from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP, localcontext
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from pathlib import Path
+from statistics import median
 
 import yaml
 
@@ -14,7 +19,9 @@ def load_policy(version: str) -> dict:
     if version not in ("1.0", "2.0"):
         raise ValueError("Unsupported policy version")
     policy = yaml.safe_load((POLICIES / f"{version}.yaml").read_text(encoding="utf-8"))
-    if policy["version"] != version or set(policy["rules"]) != {f"POL-{n:03}" for n in range(1, 10)}:
+    if policy["version"] != version or set(policy["rules"]) != {
+        f"POL-{n:03}" for n in range(1, 10)
+    }:
         raise ValueError("Policy version or rule set does not match")
     return policy["rules"]
 
@@ -65,13 +72,540 @@ def emi(principal, annual_rate, months: int) -> Decimal:
     return _round(amount / _factor(annual_rate, months))
 
 
-def affordability(income, existing_emi, proposed_emi, annual_rate, months, cap_pct) -> tuple:
+def affordability(
+    income, existing_emi, proposed_emi, annual_rate, months, cap_pct
+) -> tuple:
     """Return the unrounded FOIR percentage and conservative principal ceiling."""
     income, existing, proposed = map(_money, (income, existing_emi, proposed_emi))
     cap = _number(cap_pct)
     if income <= 0 or min(existing, proposed) < 0 or not 0 < cap <= 100:
         raise ValueError("Invalid affordability inputs")
     foir = (existing + proposed) * 100 / income
-    budget = max(ZERO, income * cap / 100 - existing).quantize(PAISE, rounding=ROUND_DOWN)
-    ceiling = (budget * _factor(annual_rate, months)).quantize(PAISE, rounding=ROUND_DOWN)
+    budget = max(ZERO, income * cap / 100 - existing).quantize(
+        PAISE, rounding=ROUND_DOWN
+    )
+    ceiling = (budget * _factor(annual_rate, months)).quantize(
+        PAISE, rounding=ROUND_DOWN
+    )
     return foir, ceiling
+
+
+def _periods(as_of: date, count: int) -> dict[str, tuple[date, date]]:
+    end = as_of.replace(day=1) - timedelta(days=1)
+    periods = {}
+    for _ in range(count):
+        start = end.replace(day=1)
+        periods[start.isoformat()[:7]] = (start, end)
+        end = start - timedelta(days=1)
+    return dict(reversed(periods.items()))
+
+
+def _unique(items):
+    return list(dict.fromkeys(item for item in items if item))
+
+
+@dataclass
+class Evidence:
+    issues: list[str] = field(default_factory=list)
+    slips: dict = field(default_factory=dict)
+    salaries: dict = field(default_factory=dict)
+    installments: dict = field(default_factory=dict)
+    days: dict = field(default_factory=dict)
+    returns: list = field(default_factory=list)
+    unresolved: set = field(default_factory=set)
+    reviewed: set = field(default_factory=set)
+    refs: dict = field(default_factory=lambda: defaultdict(list))
+
+    def flag(self, message: str, *refs):
+        self.issues.append(message)
+        self.refs["problems"].extend(refs)
+
+
+def _index_documents(documents, periods, evidence, name):
+    index = defaultdict(list)
+    names = set()
+    if name:
+        names.add(" ".join(name.casefold().split()))
+    seen = set()
+    for doc in documents:
+        evidence.reviewed.update(doc.get("reviewed", []))
+        evidence.issues.extend(doc.get("warnings", []))
+        spans = {s["id"]: s for s in doc["spans"]}
+        if seen.intersection(spans):
+            evidence.flag("Duplicate source identifiers across files.")
+        seen.update(spans)
+        for record in doc["records"]:
+            refs = record["sources"]
+            month = record["month"]
+            evidence.refs["coverage"].extend(refs.values())
+            evidence.issues.extend(record.get("issues", []))
+            if record["kind"] not in ("statement", "slip") or month not in periods:
+                evidence.flag(f"Unexpected document or period {month}.", *refs.values())
+                continue
+            applicant = record.get("applicant") or ""
+            if not applicant.strip():
+                evidence.flag(
+                    f"{month} has no readable applicant name.", *refs.values()
+                )
+            names.add(" ".join(applicant.casefold().split()))
+            index[record["kind"], month].append(record)
+            line_ids = [row["id"] for row in record.get("rows", [])]
+            linked = list(refs.values()) + line_ids
+            if not refs or any(source not in spans for source in linked):
+                evidence.flag(f"Source evidence is incomplete for {month}.")
+            amounts = {
+                k: refs[k]
+                for k in ("gross", "deductions", "net", "opening", "closing")
+                if k in refs
+            }
+            amounts.update({f"transaction {key}": key for key in line_ids})
+            for title, source in amounts.items():
+                if spans.get(source, {}).get("ocr") and source not in doc.get(
+                    "verified", []
+                ):
+                    evidence.flag(
+                        f"Verify scanned {title} for {month} against the page.",
+                        source,
+                    )
+    if len(names) > 1:
+        evidence.flag(
+            "Applicant names differ across the supplied evidence.",
+            *evidence.refs["coverage"],
+        )
+    for (kind, month), records in index.items():
+        if len(records) > 1:
+            evidence.flag(f"Duplicate {kind} for {month}.", *evidence.refs["coverage"])
+    return {key: records[0] for key, records in index.items() if len(records) == 1}
+
+
+CREDITS = {"salary", "bonus", "refund"}
+DEBITS = {"emi", "bounce", "subscription"}
+
+
+def _contradiction(row, label):
+    """Clear conflicting language requires review. It never creates a label."""
+    text = row.get("description", "")
+    if re.search(
+        r"\b(return(?:ed)?|bounce[d]?|insufficient funds|dishonou?red)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return label != "bounce"
+    if re.search(r"\b(emi|loan repayment|loan instal{1,2}ment)\b", text, re.IGNORECASE):
+        return label != "emi"
+    if re.search(r"\b(salary|payroll)\b", text, re.IGNORECASE):
+        return label != "salary"
+    return False
+
+
+def _statement(record, start, end, labels, evidence):
+    month = record["month"]
+    refs = record["sources"]
+    if record["start"] != start.isoformat() or record["end"] != end.isoformat():
+        evidence.flag(f"Expected statement from {start} through {end}.", *refs.values())
+        return
+    running = _money(record["opening"])
+    previous = evidence.days.get(start - timedelta(days=1))
+    if previous is not None and previous != running:
+        evidence.flag(
+            f"Opening balance for {month} differs from the prior closing balance.",
+            refs.get("opening"),
+        )
+    changes = defaultdict(Decimal)
+    evidence.refs["bank"].extend(refs.values())
+    last_day = start
+    salaries, installments = [], []
+    for row in record["rows"]:
+        source = row["id"]
+        day = date.fromisoformat(row["date"])
+        if not start <= day <= end or day < last_day:
+            evidence.flag(f"Check transaction date or order on {day}.", source)
+            return
+        last_day = day
+        if source in evidence.refs["rows"]:
+            evidence.flag(f"Duplicate transaction source on {day}.", source)
+            return
+        evidence.refs["rows"].append(source)
+        amount = _money(row["amount"])
+        changes[day] += amount
+        running += amount
+        if running != _money(row["balance"]):
+            evidence.flag(
+                f"Running balance on {day} does not reconcile. Expected ₹{running:,.2f}.",
+                source,
+            )
+        label = labels.get(source)
+        if (
+            label not in CREDITS | DEBITS | {"other", "transfer"}
+            or (label in CREDITS and amount <= 0)
+            or (label in DEBITS and amount >= 0)
+            or (source not in evidence.reviewed and _contradiction(row, label))
+        ):
+            evidence.flag(
+                f"Review classification or payment direction on {day}.", source
+            )
+            evidence.unresolved.add(day)
+        elif label == "salary":
+            salaries.append(amount)
+            evidence.refs["salary"].append(source)
+        elif label == "emi":
+            installments.append(-amount)
+            evidence.refs["emi"].append(source)
+        elif label == "bounce":
+            evidence.returns.append(day)
+            evidence.refs["bounce"].append(source)
+    if running != _money(record["closing"]):
+        evidence.flag(
+            f"Closing balance for {month} does not reconcile.", refs.get("closing")
+        )
+    running = _money(record["opening"])
+    for offset in range((end - start).days + 1):
+        day = start + timedelta(days=offset)
+        running += changes[day]
+        evidence.days[day] = running
+    evidence.salaries[month] = salaries
+    evidence.installments[month] = sorted(installments)
+
+
+def _collect(documents, periods, labels, name, since, as_of):
+    evidence = Evidence()
+    # Supplemental statements cover the return window without extending the
+    # three-month income or daily-balance sample.
+    allowed = periods.copy()
+    first = next(iter(periods.values()))[0]
+    if since < first:
+        allowed[since.isoformat()[:7]] = (
+            since.replace(day=1),
+            first - timedelta(days=1),
+        )
+    if as_of.day > 1:
+        allowed[as_of.isoformat()[:7]] = (
+            as_of.replace(day=1),
+            as_of - timedelta(days=1),
+        )
+    records = _index_documents(documents, allowed, evidence, name)
+    for month, (start, end) in sorted(allowed.items()):
+        slip = records.get(("slip", month))
+        if slip and month not in periods:
+            evidence.flag(
+                f"Unexpected salary slip for {month}.", *slip["sources"].values()
+            )
+            slip = None
+        if slip:
+            try:
+                net = _money(slip["net"])
+                if net <= 0 or not slip["sources"].get("net"):
+                    raise ValueError("Missing net pay evidence")
+                if "gross" in slip or "deductions" in slip:
+                    gross, deducted = _money(slip["gross"]), _money(slip["deductions"])
+                    if deducted < 0 or gross - deducted != net:
+                        evidence.flag(
+                            f"Gross less deductions does not match net pay for {month}.",
+                            *slip["sources"].values(),
+                        )
+                evidence.slips[month] = net
+                evidence.refs["net"].append(slip["sources"]["net"])
+            except (KeyError, ValueError):
+                evidence.flag(f"Check net pay for {month}.", *slip["sources"].values())
+        statement = records.get(("statement", month))
+        if statement:
+            try:
+                if (
+                    month not in periods
+                    and start < first
+                    and statement["start"] == since.isoformat()
+                ):
+                    start = since
+                _statement(statement, start, end, labels, evidence)
+                if month not in periods:
+                    evidence.salaries.pop(month, None)
+                    evidence.installments.pop(month, None)
+            except (KeyError, TypeError, ValueError):
+                evidence.flag(
+                    f"Unreadable statement figures for {month}.",
+                    *statement["sources"].values(),
+                )
+    return evidence
+
+
+def _fact(value, unit, formula, sources=()):
+    return {
+        "value": float(_round(value)) if isinstance(value, Decimal) else value,
+        "unit": unit,
+        "formula": formula,
+        "sources": _unique(sources),
+    }
+
+
+def _display(number, unit="INR"):
+    if number is None:
+        return "Unknown"
+    if unit == "INR":
+        return f"₹{_round(_number(number)):,.2f}"
+    return f"{_round(_number(number))}%"
+
+
+def _threshold_display(number, threshold, unit):
+    if number is not None and number != threshold and _round(number) == threshold:
+        # Avoid showing a rounded equality for a strict threshold violation.
+        return ("> " if number > threshold else "< ") + _display(threshold, unit)
+    return _display(number, unit)
+
+
+def _finding(policy, key, passed, observed, threshold, reason, refs):
+    rule = policy[key]
+    status = "unknown" if passed is None else "pass" if passed else "fail"
+    return {
+        "id": key,
+        "title": rule["title"],
+        "effect": rule["effect"],
+        "status": status,
+        "observed": observed,
+        "threshold": threshold,
+        "sources": _unique(refs),
+        "reason": reason if passed is not None else "Insufficient verified evidence.",
+    }
+
+
+def _outcome(rules, facts, version):
+    blockers = [r for r in rules if r["status"] != "pass"]
+    if any(r["status"] == "unknown" or r["effect"] == "Refer" for r in blockers):
+        decision = "Refer"
+    elif blockers:
+        decision = "Reject"
+    else:
+        decision = "Approve"
+    reasons = [
+        f"{r['id']} {r['title']} — {r['observed']} (required {r['threshold']})."
+        for r in blockers
+    ]
+    if not blockers:
+        reasons = [f"All {len(rules)} checks passed under policy {version}."]
+    summary = ", ".join(
+        f"{title} {_display(facts[key]['value'], facts[key]['unit'])}"
+        for key, title in (
+            ("income", "net pay"),
+            ("existing_emi", "existing EMIs"),
+            ("proposed_emi", "proposed EMI"),
+            ("foir", "FOIR"),
+        )
+    )
+    note = (
+        f"Draft recommendation — {decision} (policy {version}).\n"
+        f"Monthly assessment — {summary}.\n"
+        + "\n".join(reasons)
+        + "\nA credit officer must review the evidence and make the final decision."
+    )
+    return decision, note
+
+
+def assess(
+    documents: list[dict],
+    labels: dict[str, str],
+    terms: dict,
+    policy_version: str = "1.0",
+) -> dict:
+    """Rebuild the complete assessment from evidence and the current label map."""
+    policy = load_policy(policy_version)
+    months = terms["months"]
+    rate = terms["annual_rate"]
+    proposed = emi(terms["principal"], rate, months)
+    as_of = date.fromisoformat(terms["application_date"])
+    needed = policy["POL-006"]["months"]
+    periods = _periods(as_of, needed)
+    window = policy["POL-003"]["days"]
+    since = as_of - timedelta(days=window)
+    ev = _collect(documents, periods, labels, terms.get("name"), since, as_of)
+    refs = ev.refs
+    bank_refs = refs["bank"] + refs["rows"]
+    income = median(ev.slips.values()) if len(ev.slips) == needed else None
+    period_days = [v for d, v in ev.days.items() if d.isoformat()[:7] in periods]
+    full = len(ev.salaries) == needed
+    average = sum(period_days) / len(period_days) if full else None
+    complete_months = len(ev.slips.keys() & ev.salaries.keys())
+
+    # A partial bank file cannot establish zero obligations or zero returns.
+    existing = None
+    if full and not ev.unresolved:
+        patterns = list(ev.installments.values())
+        if all(series == patterns[0] for series in patterns):
+            existing = sum(patterns[0], ZERO)
+        else:
+            ev.flag(
+                "EMI amounts or frequency vary across months. Confirm active obligations.",
+                *refs["emi"],
+            )
+    covered = all(since + timedelta(days=i) in ev.days for i in range(window))
+    bounces = None
+    if covered and not any(since <= d < as_of for d in ev.unresolved):
+        bounces = sum(since <= d < as_of for d in ev.returns)
+    elif not covered:
+        ev.flag(
+            f"Statements do not cover the {window} days from {since} through {as_of - timedelta(days=1)}."
+        )
+
+    regular = mismatch = None
+    frequency = policy["POL-007"]["credits_per_month"]
+    if full and not ev.unresolved:
+        regular = all(len(credits) == frequency for credits in ev.salaries.values())
+        if regular and income is not None:
+            mismatch = max(
+                abs(sum(ev.salaries[m]) - net) * 100 / net
+                for m, net in ev.slips.items()
+            )
+
+    cap = policy["POL-002"]["max"]
+    foir = limit = None
+    if existing is not None and income is not None:
+        foir, limit = affordability(income, existing, proposed, rate, months, cap)
+    emi_refs = refs["emi"] or bank_refs
+    ratio_refs = refs["net"] + emi_refs
+    salary_refs = refs["salary"] or bank_refs
+    terms_text = f"{rate}% annual interest for {months} months"
+    facts = {
+        "income": _fact(
+            income, "INR", f"Median monthly net pay over {needed} slips.", refs["net"]
+        ),
+        "existing_emi": _fact(
+            existing,
+            "INR",
+            "Sum of recurring EMI debits in one month, checked across all months.",
+            emi_refs,
+        ),
+        "average_balance": _fact(
+            average,
+            "INR",
+            f"Sum of daily closing balances ÷ days ({len(period_days)} days available).",
+            bank_refs,
+        ),
+        "bounces": _fact(
+            bounces,
+            "count",
+            f"Returned payments from {since} through {as_of - timedelta(days=1)}.",
+            refs["bounce"] or bank_refs,
+        ),
+        "proposed_emi": _fact(
+            proposed,
+            "INR",
+            f"Application amount {_display(terms['principal'])} ÷ annuity factor at {terms_text}.",
+        ),
+        "foir": _fact(
+            foir,
+            "%",
+            "100 × (existing EMIs + proposed EMI) ÷ monthly net income.",
+            ratio_refs,
+        ),
+        "eligible_principal": _fact(
+            limit,
+            "INR",
+            f"Nonnegative budget ({cap}% of income less existing EMIs) × annuity factor at {terms_text}, rounded down.",
+            ratio_refs,
+        ),
+        "mismatch_pct": _fact(
+            mismatch,
+            "%",
+            "Largest absolute difference between salary credit and slip net as a percentage of slip net.",
+            refs["net"] + salary_refs,
+        ),
+    }
+    min_pay = policy["POL-001"]["min"]
+    max_returns = policy["POL-003"]["max"]
+    min_balance = policy["POL-004"]["min"]
+    tolerance = policy["POL-005"]["max"]
+    low, high = policy["POL-009"]["min"], policy["POL-009"]["max"]
+    issues = _unique(ev.issues)
+    rules = [
+        _finding(
+            policy,
+            "POL-001",
+            None if income is None else income >= min_pay,
+            _display(income),
+            f"≥ {_display(min_pay)}",
+            "Median monthly net pay.",
+            refs["net"],
+        ),
+        _finding(
+            policy,
+            "POL-002",
+            None if foir is None else foir <= cap,
+            _threshold_display(foir, cap, "%"),
+            f"≤ {cap}%",
+            "FOIR includes the new EMI. The comparison uses the unrounded ratio.",
+            ratio_refs,
+        ),
+        _finding(
+            policy,
+            "POL-003",
+            None if bounces is None else bounces <= max_returns,
+            str(bounces) if bounces is not None else "Unknown",
+            f"≤ {max_returns} in {window} days",
+            facts["bounces"]["formula"],
+            facts["bounces"]["sources"],
+        ),
+        _finding(
+            policy,
+            "POL-004",
+            None if average is None else average >= min_balance,
+            _threshold_display(average, min_balance, "INR"),
+            f"≥ {_display(min_balance)}",
+            "Includes days with no transactions.",
+            bank_refs,
+        ),
+        _finding(
+            policy,
+            "POL-005",
+            None if mismatch is None else mismatch <= tolerance,
+            _threshold_display(mismatch, tolerance, "%"),
+            f"≤ {tolerance}%",
+            facts["mismatch_pct"]["formula"],
+            facts["mismatch_pct"]["sources"],
+        ),
+        _finding(
+            policy,
+            "POL-006",
+            complete_months == needed,
+            f"{complete_months} complete months",
+            f"{needed} complete months",
+            f"Statements and payslips for {', '.join(periods)}.",
+            refs["coverage"],
+        ),
+        _finding(
+            policy,
+            "POL-007",
+            regular,
+            ", ".join(f"{m} × {len(entries)}" for m, entries in ev.salaries.items())
+            or "Unknown",
+            f"{frequency} salary credit per month",
+            "Only positive salary credits count.",
+            salary_refs,
+        ),
+        _finding(
+            policy,
+            "POL-008",
+            not issues,
+            f"{len(issues)} unresolved issues",
+            "no unresolved issues",
+            " ".join(issues)
+            if issues
+            else "No unresolved document or transaction checks.",
+            refs["problems"] or refs["coverage"] + bank_refs,
+        ),
+        _finding(
+            policy,
+            "POL-009",
+            low <= months <= high,
+            f"{months} months",
+            f"{low}–{high} months",
+            "Tenure supplied on the application.",
+            [],
+        ),
+    ]
+    decision, note = _outcome(rules, facts, policy_version)
+    return {
+        "decision": decision,
+        "policy_version": policy_version,
+        "facts": facts,
+        "rules": rules,
+        "issues": issues,
+        "note": note,
+    }
