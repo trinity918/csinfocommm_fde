@@ -543,6 +543,46 @@ textarea {
   accent-color: var(--green);
   margin: 2px 0;
 }
+.badge {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.badge.provisional {
+  background: var(--warm);
+  color: var(--amber);
+}
+.fact .unknown-value {
+  color: var(--amber);
+}
+.badge.alert-badge {
+  background: #fcece8;
+  color: var(--alert);
+}
+.badge.muted-badge {
+  background: #eef1f0;
+  color: var(--muted);
+}
+.officer-status {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+.officer-status .status-pending {
+  color: var(--muted);
+}
+.officer-status .status-superseded {
+  color: var(--amber);
+  font-weight: 600;
+}
+.officer-status .status-decided {
+  color: var(--action);
+  font-weight: 600;
+}
 @media (max-width: 850px) {
   .toolbar,
   .title {
@@ -585,9 +625,14 @@ textarea {
     padding-left: 12px;
     margin-left: 8px;
   }
-  .open-items {
-    grid-column: 1;
-    grid-row: 3;
+  .open-items,
+  .officer-status {
+    grid-column: 1 / -1;
+  }
+  .officer-status {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
   }
   .top > .spread {
     height: 59px;

@@ -60,15 +60,39 @@ export type Version = {
   result: Assessment
   correction: Correction | null
 }
-export type Case = {
+export type OfficerDecision = 'approve' | 'refer' | 'reject'
+export type Officer = {
+  id: number
+  case_id: string
+  revision: number
+  final_decision: OfficerDecision
+  draft_decision: OfficerDecision
+  override: boolean
+  rationale: string
+  integrity_override_reason: string | null
+  open_issues: number | null
+  officer: string
+  recorded_at: string
+  current: boolean
+}
+export type DecisionState = {
+  decision_status?: 'pending' | 'decided' | 'superseded'
+  final_decision?: OfficerDecision | null
+  decided_by?: string | null
+  decided_at?: string | null
+  decided_revision?: number | null
+}
+export type Case = DecisionState & {
   id: string
   name: string
   created_at: string
   terms: Terms
   documents: Doc[]
   versions: Version[]
+  decisions?: Officer[]
 }
-export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> & {
+export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> &
+  DecisionState & {
   decision: Assessment['decision']
   // Optional until the backend queue projection provides it.
   open_items?: number

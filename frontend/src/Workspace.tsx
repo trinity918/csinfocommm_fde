@@ -27,6 +27,7 @@ import Evidence, { type EvidenceSelection, type FocusSources } from './Evidence'
 import { Correct, Difference, Simulate, type Edit } from './Actions'
 import { Checklist, DiscrepancyCard } from './Checks'
 import Draft from './Draft'
+import { DecisionRecord, title } from './DecisionPanel'
 import {
   type Discrepancy,
   counts,
@@ -187,7 +188,16 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                 <Decision value={result.decision} />
               </div>
               <p className="tiny">
-                Policy {result.policy_version} · Version {version.number} · Officer review required
+                Policy {result.policy_version} · Version {version.number} ·{' '}
+                {item.decision_status === 'decided' && item.final_decision ? (
+                  <span className="officer-line decided">
+                    Officer decision: {title(item.final_decision)} by {item.decided_by}
+                  </span>
+                ) : item.decision_status === 'superseded' ? (
+                  <span className="officer-line superseded">Earlier decision superseded · decide again</span>
+                ) : (
+                  'Awaiting officer decision'
+                )}
               </p>
             </div>
             <button
@@ -398,6 +408,11 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                           Original assessment · {entry.provider} · {entry.model}
                         </p>
                       )}
+                      {item.decisions
+                        ?.filter((d) => d.revision === entry.number)
+                        .map((d) => (
+                          <DecisionRecord key={d.id} record={d} superseded={!d.current} />
+                        ))}
                       <details>
                         <summary>
                           Draft at version {entry.number}
@@ -410,7 +425,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                 })
                 .reverse()}
             {tab === 'Draft' && (
-              <Draft item={item} version={version} spans={spans}>
+              <Draft item={item} version={version} spans={spans} saved={update}>
                 <Checklist items={items} focus={focus} correct={correct} compact />
               </Draft>
             )}

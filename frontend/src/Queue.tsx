@@ -130,6 +130,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
               {heading('Tenor', 'tenor')}
               {heading('Applied', 'date')}
               <th>{showSamples ? 'Documents' : 'Draft'}</th>
+              {!showSamples && <th>Officer decision</th>}
               {showOpen && <th>To verify</th>}
               <th aria-label="Open application"></th>
             </tr>
@@ -170,6 +171,24 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                         </span>
                       )}
                     </td>
+                    {isCase && (
+                      <td className="officer-status">
+                        <span className={'status-' + (item.decision_status ?? 'pending')}>
+                          {item.decision_status === 'decided'
+                            ? 'Decided'
+                            : item.decision_status === 'superseded'
+                              ? 'Superseded — decide again'
+                              : 'Pending'}
+                        </span>
+                        {/* A superseded decision belongs to an older revision. It appears in History only. */}
+                        {item.final_decision && item.decision_status === 'decided' && (
+                          <small>
+                            {item.final_decision[0].toUpperCase() + item.final_decision.slice(1)}
+                            {item.decided_by ? ' · ' + item.decided_by : ''}
+                          </small>
+                        )}
+                      </td>
+                    )}
                     {showOpen && (
                       <td className="open-items">
                         {isCase && item.open_items !== undefined && (

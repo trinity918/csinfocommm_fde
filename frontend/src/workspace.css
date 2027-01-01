@@ -76,22 +76,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.badge {
-  display: inline-block;
-  border-radius: 5px;
-  padding: 1px 7px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-.badge.provisional {
-  background: var(--warm);
-  color: var(--amber);
-}
-.fact .unknown-value {
-  color: var(--amber);
-}
 .warn {
   color: var(--amber);
 }
@@ -591,7 +575,7 @@ details[open] summary > svg:last-child {
   .evidence,
   .review .tabs,
   .verdict,
-  .draft .inline,
+  .draft > .inline,
   .screen-only,
   dialog {
     display: none;
@@ -610,7 +594,7 @@ details[open] summary > svg:last-child {
   .print-only {
     display: block;
   }
-  .draft::before {
+  .draft:not(.decided)::before {
     content: 'DRAFT';
     position: fixed;
     top: 38%;
@@ -760,4 +744,17 @@ details[open] summary > svg:last-child {
   .evidence:has(.verify-form) {
     max-height: none;
   }
+}
+.draft .system-label {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.officer-line.decided {
+  color: var(--action);
+  font-weight: 600;
+}
+.officer-line.superseded {
+  color: var(--amber);
+  font-weight: 600;
 }

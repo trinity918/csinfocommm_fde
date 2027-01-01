@@ -1,0 +1,140 @@
+.decision-panel {
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--light);
+  font-size: 13px;
+}
+.decision-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+.decision-panel form > fieldset {
+  padding: 12px 0 4px;
+  gap: 14px;
+}
+.decision-panel .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.decision-panel legend {
+  font-weight: 560;
+  margin-bottom: 6px;
+  padding: 0;
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid #ccd6d3;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+.choice input {
+  accent-color: var(--green);
+  margin: 0;
+}
+.choice small {
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  padding-left: 7px;
+}
+.choice.selected {
+  border-color: var(--action);
+  background: var(--mint);
+}
+.choice:has(input:focus-visible) {
+  outline: 3px solid #268878;
+  outline-offset: 2px;
+}
+.decision-panel .note {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--amber);
+}
+.decision-panel .note svg {
+  margin-top: 1px;
+}
+.integrity {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warm);
+}
+.decision-panel .alert {
+  margin-bottom: 10px;
+}
+.decision-actions {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.decision-record {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.decision-record.superseded {
+  opacity: 0.85;
+  border-style: dashed;
+}
+.decision-record .inline {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.decision-record p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #1b2a28;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.decision-record .record-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.superseded-note {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warm);
+  color: var(--amber);
+}
+.superseded-note .decision-record {
+  color: inherit;
+}
+.draft .decision-panel p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+@media print {
+  .decision-panel form,
+  .decision-panel > .tiny {
+    display: none;
+  }
+  .decision-panel {
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+}
