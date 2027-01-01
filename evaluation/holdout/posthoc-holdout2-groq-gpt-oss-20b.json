@@ -1,0 +1,204 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "dataset": "data\\holdout2",
+  "split": "all",
+  "started_utc": "2027-01-01T20:45:01+00:00",
+  "git_commit": "130251c205e2412c369c07aeed0e1961c4e7197c",
+  "git_dirty": false,
+  "truth_sha256": "5f1c5e5920cc9798fb24fe3436749cd00ce7c576d0db9b684742bf492eaf9606",
+  "mode": "Text only, no cache or provider fallback. Token counts cover successful responses only.",
+  "estimated_free_tier_cost_inr": 0,
+  "scoring": "All assigned cases count. Missing predictions score zero. Row and field errors are [expected, observed], rows start at 1.",
+  "completed": 1,
+  "failures": 10,
+  "decisions": {
+    "correct": 1,
+    "total": 11,
+    "accuracy": 0.0909
+  },
+  "decision_confusion": {
+    "Approve -> Failure": 3,
+    "Refer -> Failure": 4,
+    "Reject -> Failure": 3,
+    "UploadRejected -> UploadRejected": 1
+  },
+  "rule_status": {
+    "correct": 0,
+    "total": 90,
+    "accuracy": 0.0
+  },
+  "issue_presence": {
+    "correct": 1,
+    "total": 11,
+    "accuracy": 0.0909
+  },
+  "facts": {
+    "correct": 0,
+    "total": 60,
+    "accuracy": 0.0
+  },
+  "by_field": {
+    "income": {
+      "correct": 0,
+      "total": 10,
+      "accuracy": 0.0
+    },
+    "existing_emi": {
+      "correct": 0,
+      "total": 10,
+      "accuracy": 0.0
+    },
+    "average_balance": {
+      "correct": 0,
+      "total": 10,
+      "accuracy": 0.0
+    },
+    "bounces": {
+      "correct": 0,
+      "total": 10,
+      "accuracy": 0.0
+    },
+    "proposed_emi": {
+      "correct": 0,
+      "total": 10,
+      "accuracy": 0.0
+    },
+    "foir": {
+      "correct": 0,
+      "total": 10,
+      "accuracy": 0.0
+    }
+  },
+  "net_evidence": {
+    "correct": 0,
+    "total": 30,
+    "accuracy": 0.0
+  },
+  "transaction_labels": {
+    "correct": 0,
+    "total": 214,
+    "accuracy": 0.0
+  },
+  "macro_f1_supported_classes": 0.0,
+  "by_class": {
+    "bonus": {
+      "support": 1,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "bounce": {
+      "support": 5,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "emi": {
+      "support": 34,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "other": {
+      "support": 139,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "salary": {
+      "support": 32,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "subscription": {
+      "support": 3,
+      "predicted": 0,
+      "precision": 0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "median_inference_ms": null,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "cases": {
+    "HB01": {
+      "error": "Inference unavailable. groq HTTP 429",
+      "elapsed_ms": 732,
+      "expected": "Approve",
+      "correct_net_lines": 0
+    },
+    "HB02": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 455,
+      "expected": "Reject",
+      "correct_net_lines": 0
+    },
+    "HB03": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 651,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "HB04": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 822,
+      "expected": "Reject",
+      "correct_net_lines": 0
+    },
+    "HB05": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 721,
+      "expected": "Approve",
+      "correct_net_lines": 0
+    },
+    "HB06": {
+      "error": "Inference unavailable. groq HTTP 429",
+      "elapsed_ms": 938,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "HB07": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 420,
+      "expected": "Reject",
+      "correct_net_lines": 0
+    },
+    "HB08": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 489,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "HB09": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 762,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "HB10": {
+      "error": "Inference unavailable. groq quota guard",
+      "elapsed_ms": 488,
+      "expected": "Approve",
+      "correct_net_lines": 0
+    },
+    "HB11": {
+      "decision": "UploadRejected",
+      "issues": [
+        "Provide an unencrypted PDF with 1–12 pages."
+      ],
+      "rules": {},
+      "attempt_errors": [],
+      "elapsed_ms": 96,
+      "expected": "UploadRejected",
+      "correct_net_lines": 0
+    }
+  }
+}
