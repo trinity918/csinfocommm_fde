@@ -1,5 +1,5 @@
 export type Terms = { principal: number; annual_rate: number; months: number; application_date: string }
-export type Sample = { id: string; name: string; terms: Terms; files: string[] }
+export type Sample = { id: string; name: string; terms: Terms; files: string[]; scenario?: string }
 export type Span = {
   id: string
   doc_id: string
@@ -70,6 +70,8 @@ export type Case = {
 }
 export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> & {
   decision: Assessment['decision']
+  // Optional until the backend queue projection provides it.
+  open_items?: number
 }
 export type Health = { status: string; providers: string[] }
 

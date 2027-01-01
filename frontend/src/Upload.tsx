@@ -15,7 +15,7 @@ export function TermsFields({ terms }: { terms?: Terms }) {
           max="10000000000"
           step="0.01"
           defaultValue={terms?.principal}
-          placeholder="5,00,000"
+          placeholder="e.g. 500000"
           required
         />
       </label>
@@ -28,7 +28,7 @@ export function TermsFields({ terms }: { terms?: Terms }) {
           max="100"
           step="any"
           defaultValue={terms?.annual_rate}
-          placeholder="12"
+          placeholder="e.g. 12"
           required
         />
       </label>
@@ -40,10 +40,14 @@ export function TermsFields({ terms }: { terms?: Terms }) {
           min="1"
           max="600"
           defaultValue={terms?.months}
-          placeholder="36"
+          placeholder="e.g. 36"
           required
+          aria-describedby="tenor-hint"
         />
       </label>
+      <small id="tenor-hint" className="terms-hint">
+        Both policy versions allow tenors of 6 to 60 months. Other values fail POL-009.
+      </small>
     </div>
   )
 }

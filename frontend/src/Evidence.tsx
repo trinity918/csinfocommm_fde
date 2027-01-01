@@ -223,7 +223,7 @@ export default function Evidence({ item, selection, select, saved, pending }: Pr
             </option>
           ))}
         </select>
-        <a href={url} target="_blank" rel="noreferrer" className="link">
+        <a href={url} target="_blank" rel="noreferrer" className="link" aria-label="Original PDF">
           Original
         </a>
         <a

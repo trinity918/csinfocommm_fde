@@ -441,9 +441,14 @@ details[open] summary > svg:last-child {
   color: var(--green);
   font-weight: 600;
   text-overflow: ellipsis;
+  width: auto;
+  max-width: 100%;
+  field-sizing: content;
+  padding-right: 26px;
 }
 .filename .link {
   font-size: 12px;
+  margin-left: auto;
 }
 .controls {
   padding-block: 4px;
@@ -495,7 +500,7 @@ details[open] summary > svg:last-child {
   overflow-wrap: anywhere;
 }
 .mobile,
-.print-policy {
+.print-only {
   display: none;
 }
 .fact summary .badge {
@@ -602,8 +607,96 @@ details[open] summary > svg:last-child {
     overflow: visible;
   }
   .case-header > .spread,
-  .print-policy {
+  .print-only {
     display: block;
+  }
+  .draft::before {
+    content: 'DRAFT';
+    position: fixed;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-30deg);
+    font: 800 120pt/1 var(--display);
+    color: #0000000d;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .print-head {
+    display: flex !important;
+    justify-content: space-between;
+    border-bottom: 1.5pt solid black;
+    padding-bottom: 4pt;
+    margin-bottom: 10pt;
+    font-size: 10pt;
+  }
+  .print-meta {
+    margin: 8pt 0;
+    font-size: 9pt;
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2pt 16pt;
+  }
+  .print-meta div {
+    display: flex;
+    gap: 6pt;
+  }
+  .print-meta dt {
+    font-weight: 700;
+    min-width: 62pt;
+  }
+  .print-meta dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .draft h3 {
+    margin: 12pt 0 4pt;
+    font-size: 11pt;
+  }
+  .print-table {
+    width: 100%;
+    font-size: 8.5pt;
+    border-collapse: collapse;
+  }
+  .print-table th,
+  .print-table td {
+    border: 0.5pt solid #999;
+    padding: 3pt 5pt;
+    vertical-align: top;
+    background: none;
+    color: black;
+    text-align: left;
+  }
+  .print-table tr {
+    break-inside: avoid;
+  }
+  .print-table small {
+    display: block;
+    color: #333;
+    font-size: 7.5pt;
+    overflow-wrap: anywhere;
+  }
+  .print-status {
+    text-transform: capitalize;
+    font-weight: 700;
+  }
+  .signoff {
+    break-inside: avoid;
+    margin-top: 14pt;
+  }
+  .sign-grid {
+    display: grid;
+    grid-template-columns: 110pt 1fr;
+    gap: 12pt 10pt;
+    font-size: 10pt;
+    align-items: end;
+  }
+  .sign-grid .blank {
+    border-bottom: 0.75pt solid black;
+    min-height: 16pt;
+  }
+  .sign-grid .blank.tall {
+    min-height: 40pt;
   }
   .draft p,
   .draft ul {
