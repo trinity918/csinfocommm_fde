@@ -1,0 +1,330 @@
+"""Single-reviewer service with immutable source PDFs and optimistic case updates."""
+
+import base64
+import hmac
+import json
+import os
+import threading
+import time
+from collections import deque
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Literal
+from uuid import uuid4
+
+import sqlalchemy as sa
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+
+from .engine import assess, emi
+from .inference import LABELS, Router, Unavailable, configured
+from .pipeline import analyze, read_files
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLES = ROOT / "data" / "samples"
+metadata = sa.MetaData()
+cases = sa.Table(
+    "cases",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.Column("data", sa.JSON, nullable=False),
+)
+files = sa.Table(
+    "pdfs",
+    metadata,
+    sa.Column("case_id", sa.String, primary_key=True),
+    sa.Column("doc", sa.String, primary_key=True),
+    sa.Column("content", sa.LargeBinary, nullable=False),
+)
+
+
+class Terms(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+    principal: float = Field(gt=0, le=1e10)
+    annual_rate: float = Field(ge=0, le=100)
+    months: int = Field(ge=1, le=600)
+
+
+class Scenario(Terms):
+    policy_version: Literal["1.0", "2.0"] = "1.0"
+
+
+class Edit(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    version: int = Field(ge=1)
+    row_id: str = Field(min_length=1, max_length=120)
+    label: str
+    reason: str = Field(min_length=3, max_length=500)
+
+
+def now():
+    return datetime.now(UTC).isoformat()
+
+
+def apply_edit(case, edit):
+    prior = case["versions"][-1]
+    if edit.version != prior["number"]:
+        raise HTTPException(409, "This case changed. Refresh before submitting.")
+    docs = case["documents"]
+    labels = prior["labels"].copy()
+    key = edit.row_id
+    doc = next((d for d in docs if any(s["id"] == key for s in d["spans"])), None)
+    if not doc:
+        raise HTTPException(422, "Select a source from this case.")
+    if edit.label == "verified":
+        if key in doc["verified"] or not any(
+            s["id"] == key and s["ocr"] for s in doc["spans"]
+        ):
+            raise HTTPException(422, "Select an unconfirmed scan.")
+        doc["verified"].append(key)
+    else:
+        if edit.label not in LABELS or key not in labels or labels[key] == edit.label:
+            raise HTTPException(
+                422, "Select a transaction and a different valid classification."
+            )
+        labels[key] = edit.label
+        reviewed = doc.setdefault("reviewed", [])
+        if key not in reviewed:
+            reviewed.append(key)
+    result = assess(docs, labels, case["terms"], prior["result"]["policy_version"])
+    case["versions"].append(
+        dict(
+            number=edit.version + 1,
+            created_at=now(),
+            labels=labels,
+            result=result,
+            provider=prior["provider"],
+            model=prior["model"],
+            correction=edit.model_dump(),
+        )
+    )
+
+
+def create_app(folder=None, router=None, password=None):
+    folder = Path(folder or os.environ.get("STORAGE_DIR", ROOT / "storage"))
+    folder.mkdir(parents=True, exist_ok=True)
+    db = sa.create_engine(
+        sa.URL.create("sqlite", database=str(folder / "cases.sqlite"))
+    )
+    metadata.create_all(db)
+    router = router or Router(configured())
+    password = os.getenv("REVIEW_PASSWORD", "") if password is None else password
+    if os.getenv("RENDER") and (len(password) < 16 or not router.providers):
+        raise RuntimeError(
+            "Hosted service needs REVIEW_PASSWORD (16+ characters) and an inference key."
+        )
+    app = FastAPI(title="CreditLens", docs_url=None, redoc_url=None, openapi_url=None)
+    recent = deque()
+    gate = threading.Lock()
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        path = request.url.path
+        if password and path != "/api/health":
+            token = base64.b64encode(f"reviewer:{password}".encode()).decode()
+            if not hmac.compare_digest(
+                request.headers.get("authorization", "").encode(),
+                f"Basic {token}".encode(),
+            ):
+                return Response(
+                    status_code=401,
+                    headers={"WWW-Authenticate": 'Basic realm="CreditLens"'},
+                )
+        if request.method == "POST":
+            if request.headers.get("sec-fetch-site") == "cross-site":
+                return Response(status_code=403)
+            length = request.headers.get("content-length", "")
+            maximum = 16_000_000 if path == "/api/cases" else 4096
+            if not length.isdigit() or len(length) > 9 or int(length) > maximum:
+                return JSONResponse(
+                    {"detail": "Missing length or upload limit exceeded."}, 413
+                )
+            if path == "/api/cases":
+                t = time.monotonic()
+                while recent and recent[0] < t - 60:
+                    recent.popleft()
+                if len(recent) >= 8:
+                    return JSONResponse(
+                        {"detail": "Too many uploads. Retry in a minute."}, 429
+                    )
+                recent.append(t)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
+        )
+        if path.startswith("/api"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/health")
+    def health():
+        with db.connect() as conn:
+            conn.execute(sa.select(cases.c.id).limit(1))
+        return dict(
+            status="ok" if router.providers else "unconfigured",
+            providers=[p.name for p in router.providers],
+        )
+
+    @app.get("/api/samples")
+    def samples():
+        items = []
+        for p in sorted(SAMPLES.glob("C*/terms.json")):
+            terms = json.loads(p.read_text(encoding="utf8"))
+            items.append(
+                dict(
+                    id=p.parent.name,
+                    name=terms.pop("name"),
+                    terms=terms,
+                    files=sorted(f.name for f in p.parent.glob("*.pdf")),
+                )
+            )
+        return items
+
+    @app.get("/api/samples/{sid}/{filename}")
+    def sample(sid: str, filename: str):
+        if any(item["id"] == sid and filename in item["files"] for item in samples()):
+            return FileResponse(SAMPLES / sid / filename, media_type="application/pdf")
+        raise HTTPException(404, "Sample unavailable.")
+
+    @app.get("/api/cases")
+    def queue():
+        with db.connect() as conn:
+            return sorted(
+                conn.scalars(sa.select(cases.c.data)),
+                key=lambda c: c["created_at"],
+                reverse=True,
+            )
+
+    @app.get("/api/cases/{cid}")
+    def get_case(cid: str):
+        with db.connect() as conn:
+            case = conn.scalar(sa.select(cases.c.data).where(cases.c.id == cid))
+        if not case:
+            raise HTTPException(404, "Case not found.")
+        return case
+
+    @app.get("/api/cases/{cid}/documents/{doc}")
+    def source(cid: str, doc: str):
+        with db.connect() as conn:
+            raw = conn.scalar(
+                sa.select(files.c.content).where(
+                    files.c.case_id == cid, files.c.doc == doc
+                )
+            )
+        if not raw:
+            raise HTTPException(404, "Source not found.")
+        return Response(
+            raw,
+            media_type="application/pdf",
+            headers={"Content-Disposition": "attachment; filename=source.pdf"},
+        )
+
+    @app.post("/api/cases", status_code=201)
+    def create(
+        name: str = Form(..., min_length=1, max_length=100),
+        principal: float = Form(...),
+        annual_rate: float = Form(...),
+        months: int = Form(...),
+        application_date: date = Form(...),
+        synthetic: bool = Form(...),
+        uploads: list[UploadFile] = File(..., alias="files"),
+    ):
+        if (
+            not synthetic
+            or not name.strip()
+            or not 1901 <= application_date.year <= 2200
+        ):
+            raise HTTPException(
+                422, "Use a synthetic applicant with a valid name and application date."
+            )
+        if (
+            len(uploads) > 6
+            or sum(f.size or 0 for f in uploads) > 15_000_000
+            or any((f.size or 0) > 5_000_000 for f in uploads)
+        ):
+            raise HTTPException(413, "Limit 6 PDFs, 5 MB each and 15 MB total.")
+        if not gate.acquire(blocking=False):
+            raise HTTPException(429, "A case is processing. Retry in a moment.")
+        try:
+            values = Terms(
+                principal=principal, annual_rate=annual_rate, months=months
+            ).model_dump()
+            emi(**values)
+            terms = dict(
+                **values,
+                application_date=application_date.isoformat(),
+                name=name.strip(),
+            )
+            raw = [
+                (Path(f.filename or "source.pdf").name[:120], f.file.read())
+                for f in uploads
+            ]
+            docs, images = read_files(raw)
+            outcome = analyze(router, docs, images, terms)
+        except Unavailable as e:
+            raise HTTPException(503, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e).splitlines()[0]) from e
+        finally:
+            gate.release()
+        cid = uuid4().hex
+        created = now()
+        case = dict(
+            id=cid,
+            name=name.strip(),
+            created_at=created,
+            terms=terms,
+            documents=docs,
+            versions=[dict(number=1, created_at=created, correction=None, **outcome)],
+        )
+        with db.begin() as conn:
+            conn.execute(cases.insert().values(id=cid, data=case, revision=1))
+            conn.execute(
+                files.insert(),
+                [
+                    dict(case_id=cid, doc=d["doc_id"], content=b)
+                    for d, (_, b) in zip(docs, raw)
+                ],
+            )
+        return case
+
+    @app.post("/api/cases/{cid}/corrections")
+    def correct(cid: str, edit: Edit):
+        case = get_case(cid)
+        apply_edit(case, edit)
+        with db.begin() as conn:
+            changed = conn.execute(
+                cases.update()
+                .where(cases.c.id == cid, cases.c.revision == edit.version)
+                .values(data=case, revision=edit.version + 1)
+            )
+            if changed.rowcount != 1:
+                raise HTTPException(
+                    409, "Another correction was saved. Refresh to review."
+                )
+        return case
+
+    @app.post("/api/cases/{cid}/simulate")
+    def simulate(cid: str, scenario: Scenario):
+        case = get_case(cid)
+        terms = {**case["terms"], **scenario.model_dump(exclude={"policy_version"})}
+        try:
+            return assess(
+                case["documents"],
+                case["versions"][-1]["labels"],
+                terms,
+                scenario.policy_version,
+            )
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    frontend = ROOT / "frontend" / "dist"
+    if frontend.is_dir():
+        app.mount("/", StaticFiles(directory=frontend, html=True))
+    return app

@@ -1,0 +1,80 @@
+"""Synthetic input checks and evidence matching shared by service and evaluation."""
+
+import hashlib
+import threading
+
+import pymupdf
+
+from .documents import extract
+from .engine import assess
+
+# MuPDF's shared context cannot be used concurrently across threads.
+pdf_lock = threading.Lock()
+
+
+def read_files(files):
+    docs, images, seen = [], [], set()
+    with pdf_lock:
+        for n, (name, content) in enumerate(files):
+            digest = hashlib.sha256(content).hexdigest()
+            if digest in seen:
+                raise ValueError("Remove duplicate PDFs before submitting.")
+            seen.add(digest)
+            if not content.startswith(b"%PDF-"):
+                raise ValueError("Only PDF documents are supported.")
+            try:
+                with pymupdf.open(stream=content, filetype="pdf") as pdf:
+                    if pdf.needs_pass or not 1 <= len(pdf) <= 12:
+                        raise ValueError("Expected 1–12 unencrypted pages per PDF.")
+                    doc = extract(content, f"d{n}", name)
+                    doc.update(verified=[], sha256=digest)
+                    for page in pdf:
+                        spans = [
+                            s for s in doc["spans"] if s["page"] == page.number + 1
+                        ]
+                        if not any(
+                            "SYNTHETIC SAMPLE" in s["text"].upper() for s in spans
+                        ):
+                            raise ValueError(
+                                "Every page must visibly say SYNTHETIC SAMPLE. Check scan quality and OCR availability."
+                            )
+                        # Only send individual scanned pay field crops, never a full page.
+                        allowed = {
+                            r["sources"].get(k)
+                            for r in doc["records"]
+                            if r["kind"] == "slip"
+                            for k in ("gross", "deductions", "net")
+                        }
+                        for s in spans:
+                            if s["ocr"] and s["id"] in allowed and len(images) < 9:
+                                clip = pymupdf.Rect(s["bbox"]) * pymupdf.Rect(
+                                    0, 0, 1, 1
+                                ).torect(page.rect)
+                                if 0 < clip.width <= 1200 and 0 < clip.height <= 100:
+                                    images.append(
+                                        page.get_pixmap(clip=clip, dpi=144).tobytes(
+                                            "png"
+                                        )
+                                    )
+                    docs.append(doc)
+            except (RuntimeError, pymupdf.FileDataError) as e:
+                raise ValueError("Could not read the PDF.") from e
+    if not any(d["records"] for d in docs):
+        raise ValueError(
+            "No supported statement or salary slip found. Check the sample layout."
+        )
+    return docs, images
+
+
+def analyze(router, docs, images, terms, cache=True):
+    result = router.infer(docs, images, cache=cache)
+    selections = iter(result["net"])
+    for doc in docs:
+        for record in doc["records"]:
+            if record["kind"] == "slip" and next(selections) != record["sources"].get(
+                "net"
+            ):
+                doc["warnings"].append(
+                    f"Model and document parser disagree on net pay for {record['month']}."
+                )
+    return {**result, "result": assess(docs, result["labels"], terms)}
