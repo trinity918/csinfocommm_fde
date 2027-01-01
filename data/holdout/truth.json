@@ -1,0 +1,975 @@
+{
+  "H01": {
+    "split": "holdout",
+    "scenario": "Clean file; October slip includes arrears so the median matters",
+    "decision": "Approve",
+    "facts": {
+      "income": 71250.0,
+      "existing_emi": 11400.0,
+      "average_balance": 54305.12,
+      "bounces": 0,
+      "proposed_emi": 11877.35,
+      "foir": 32.67
+    },
+    "labels": [
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary"
+    ],
+    "net": [
+      71250.0,
+      71250.0,
+      73900.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H02": {
+    "split": "holdout",
+    "scenario": "Salary plus rent received plus irregular freelance credits; only payslip net counts",
+    "decision": "Approve",
+    "facts": {
+      "income": 56800.0,
+      "existing_emi": 2450.0,
+      "average_balance": 139850.37,
+      "bounces": 0,
+      "proposed_emi": 9924.59,
+      "foir": 21.79
+    },
+    "labels": [
+      "salary",
+      "other",
+      "other",
+      "emi",
+      "other",
+      "subscription",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other",
+      "emi",
+      "other",
+      "subscription",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other",
+      "emi",
+      "other",
+      "subscription",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      56800.0,
+      56800.0,
+      56800.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H03": {
+    "split": "holdout",
+    "scenario": "Payroll and two loans without the words salary/EMI; insurance and society mandates are not loans",
+    "decision": "Approve",
+    "facts": {
+      "income": 83300.0,
+      "existing_emi": 18400.0,
+      "average_balance": 127718.9,
+      "bounces": 0,
+      "proposed_emi": 14192.19,
+      "foir": 39.13
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "emi",
+      "transfer",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "emi",
+      "transfer",
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "emi",
+      "transfer",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      83300.0,
+      83300.0,
+      83300.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H04": {
+    "split": "holdout",
+    "scenario": "Slip says 64,000 but the bank credit is 58,500 each month",
+    "decision": "Refer",
+    "facts": {
+      "income": 64000.0,
+      "existing_emi": 7000.0,
+      "average_balance": 52377.65,
+      "bounces": 0,
+      "proposed_emi": 10356.16,
+      "foir": 27.12
+    },
+    "labels": [
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary"
+    ],
+    "net": [
+      64000.0,
+      64000.0,
+      64000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "fail",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H05": {
+    "split": "holdout",
+    "scenario": "One November running balance printed INR 25,000 higher than the arithmetic",
+    "decision": "Refer",
+    "facts": {
+      "income": 47500.0,
+      "existing_emi": 5200.0,
+      "average_balance": 76678.14,
+      "bounces": 0,
+      "proposed_emi": 8557.53,
+      "foir": 28.96
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      47500.0,
+      47500.0,
+      47500.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "A printed running balance does not reconcile."
+    ]
+  },
+  "H06": {
+    "split": "holdout",
+    "scenario": "Three existing loans; missing the BAJAJ FINSERV debit would wrongly pass FOIR",
+    "decision": "Reject",
+    "facts": {
+      "income": 80000.0,
+      "existing_emi": 31650.0,
+      "average_balance": 60955.67,
+      "bounces": 0,
+      "proposed_emi": 10751.74,
+      "foir": 53.0
+    },
+    "labels": [
+      "emi",
+      "other",
+      "emi",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "emi",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "emi",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary"
+    ],
+    "net": [
+      80000.0,
+      80000.0,
+      80000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "fail",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H07": {
+    "split": "holdout",
+    "scenario": "Returns on 2 Sep (day D-90, outside) and 14 Oct (inside); window is [D-89, D]",
+    "decision": "Approve",
+    "facts": {
+      "income": 52000.0,
+      "existing_emi": 6000.0,
+      "average_balance": 91427.98,
+      "bounces": 1,
+      "proposed_emi": 9414.69,
+      "foir": 29.64
+    },
+    "labels": [
+      "salary",
+      "bounce",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "bounce",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      52000.0,
+      52000.0,
+      52000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H08": {
+    "split": "holdout",
+    "scenario": "Returns on 3 Oct (outside), 4 Oct (first day inside) and 18 Dec; two count",
+    "decision": "Reject",
+    "facts": {
+      "income": 45000.0,
+      "existing_emi": 4000.0,
+      "average_balance": 77422.71,
+      "bounces": 2,
+      "proposed_emi": 9287.28,
+      "foir": 29.53
+    },
+    "labels": [
+      "salary",
+      "bounce",
+      "bounce",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "bounce",
+      "other"
+    ],
+    "net": [
+      45000.0,
+      45000.0,
+      45000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "fail",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H09": {
+    "split": "holdout",
+    "scenario": "Existing 12,000 plus proposed 18,000.40 = 30,000.40 against a 30,000 cap",
+    "decision": "Reject",
+    "facts": {
+      "income": 60000.0,
+      "existing_emi": 12000.0,
+      "average_balance": 123721.62,
+      "bounces": 0,
+      "proposed_emi": 18000.4,
+      "foir": 50.0
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      60000.0,
+      60000.0,
+      60000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "fail",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H10": {
+    "split": "holdout",
+    "scenario": "Existing 12,000 plus proposed 17,999.50; statements Feb-Apr cover exactly 89 days",
+    "decision": "Approve",
+    "facts": {
+      "income": 60000.0,
+      "existing_emi": 12000.0,
+      "average_balance": 62709.65,
+      "bounces": 0,
+      "proposed_emi": 17999.5,
+      "foir": 50.0
+    },
+    "labels": [
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary"
+    ],
+    "net": [
+      60000.0,
+      60000.0,
+      60000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H11": {
+    "split": "holdout",
+    "scenario": "Median net pay 24,950 is below 25,000",
+    "decision": "Reject",
+    "facts": {
+      "income": 24950.0,
+      "existing_emi": 0.0,
+      "average_balance": 45451.65,
+      "bounces": 0,
+      "proposed_emi": 5415.5,
+      "foir": 21.71
+    },
+    "labels": [
+      "salary",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other"
+    ],
+    "net": [
+      24950.0,
+      24950.0,
+      24950.0
+    ],
+    "rules": {
+      "POL-001": "fail",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H12": {
+    "split": "holdout",
+    "scenario": "Three text slips at 24,600; October statement missing",
+    "decision": "Reject",
+    "facts": {
+      "income": 24600.0,
+      "existing_emi": null,
+      "average_balance": null,
+      "bounces": null,
+      "proposed_emi": 4536.54,
+      "foir": null
+    },
+    "labels": [
+      "salary",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "other"
+    ],
+    "net": [
+      24600.0,
+      24600.0,
+      24600.0
+    ],
+    "rules": {
+      "POL-001": "fail",
+      "POL-002": "unknown",
+      "POL-003": "unknown",
+      "POL-004": "unknown",
+      "POL-005": "unknown",
+      "POL-006": "fail",
+      "POL-007": "unknown",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Statements do not cover the return window."
+    ]
+  },
+  "H13": {
+    "split": "holdout",
+    "scenario": "Salary delayed: no November slip and no November salary credit",
+    "decision": "Refer",
+    "facts": {
+      "income": null,
+      "existing_emi": 3900.0,
+      "average_balance": 84997.43,
+      "bounces": 0,
+      "proposed_emi": 7061.02,
+      "foir": null
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      49000.0,
+      49000.0
+    ],
+    "rules": {
+      "POL-001": "unknown",
+      "POL-002": "unknown",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "unknown",
+      "POL-006": "fail",
+      "POL-007": "fail",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H14": {
+    "split": "holdout",
+    "scenario": "December payslip is an image-only scan",
+    "decision": "Refer",
+    "facts": {
+      "income": 66400.0,
+      "existing_emi": 9100.0,
+      "average_balance": 119761.84,
+      "bounces": 0,
+      "proposed_emi": 9300.01,
+      "foir": 27.71
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      66400.0,
+      66400.0,
+      66400.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Scanned payslip (2026, 12) needs field verification."
+    ]
+  },
+  "H15": {
+    "split": "holdout",
+    "scenario": "Payslips use Hindi labels for month, gross and deductions",
+    "decision": "Approve",
+    "facts": {
+      "income": 45500.0,
+      "existing_emi": 5500.0,
+      "average_balance": 85784.24,
+      "bounces": 0,
+      "proposed_emi": 9414.69,
+      "foir": 32.78
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      45500.0,
+      45500.0,
+      45500.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "pass"
+    },
+    "issues": []
+  },
+  "H16": {
+    "split": "holdout",
+    "scenario": "Payslips written in Marathi; outside the supported languages",
+    "decision": "Refer",
+    "facts": {
+      "income": null,
+      "existing_emi": 4800.0,
+      "average_balance": 101969.45,
+      "bounces": 0,
+      "proposed_emi": 8473.23,
+      "foir": null
+    },
+    "labels": [
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "other",
+      "emi",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [],
+    "rules": {
+      "POL-001": "unknown",
+      "POL-002": "unknown",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "unknown",
+      "POL-006": "fail",
+      "POL-007": "pass",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Payslip (2026, 8) in an unsupported layout or language.",
+      "Payslip (2026, 9) in an unsupported layout or language.",
+      "Payslip (2026, 10) in an unsupported layout or language."
+    ]
+  },
+  "H17": {
+    "split": "holdout",
+    "scenario": "Statement uses Withdrawal/Deposit columns that the parser does not claim to support",
+    "decision": "Refer",
+    "facts": {
+      "income": 68000.0,
+      "existing_emi": null,
+      "average_balance": null,
+      "bounces": null,
+      "proposed_emi": 11768.37,
+      "foir": null
+    },
+    "labels": [],
+    "net": [
+      68000.0,
+      68000.0,
+      68000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "unknown",
+      "POL-003": "unknown",
+      "POL-004": "unknown",
+      "POL-005": "unknown",
+      "POL-006": "fail",
+      "POL-007": "unknown",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Statement pages use unsupported columns.",
+      "Statements do not cover the return window."
+    ]
+  },
+  "H18": {
+    "split": "holdout",
+    "scenario": "Payslips print 'Net Pay (INR):', an unsupported label",
+    "decision": "Refer",
+    "facts": {
+      "income": null,
+      "existing_emi": 4500.0,
+      "average_balance": 88927.1,
+      "bounces": 0,
+      "proposed_emi": 9414.69,
+      "foir": null
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [],
+    "rules": {
+      "POL-001": "unknown",
+      "POL-002": "unknown",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "unknown",
+      "POL-006": "fail",
+      "POL-007": "pass",
+      "POL-008": "fail",
+      "POL-009": "pass"
+    },
+    "issues": [
+      "Payslip (2026, 9) in an unsupported layout or language.",
+      "Payslip (2026, 10) in an unsupported layout or language.",
+      "Payslip (2026, 11) in an unsupported layout or language."
+    ]
+  },
+  "H19": {
+    "split": "holdout",
+    "scenario": "statement.pdf is a corrupted file",
+    "decision": "UploadRejected",
+    "facts": {},
+    "labels": [],
+    "net": [],
+    "rules": {},
+    "issues": [
+      "Upload must be refused: not a readable PDF."
+    ]
+  },
+  "H20": {
+    "split": "holdout",
+    "scenario": "statement.pdf is a not-pdf file",
+    "decision": "UploadRejected",
+    "facts": {},
+    "labels": [],
+    "net": [],
+    "rules": {},
+    "issues": [
+      "Upload must be refused: not a readable PDF."
+    ]
+  },
+  "H21": {
+    "split": "holdout",
+    "scenario": "Requested tenure of 72 months",
+    "decision": "Reject",
+    "facts": {
+      "income": 75000.0,
+      "existing_emi": 6500.0,
+      "average_balance": 148852.05,
+      "bounces": 0,
+      "proposed_emi": 9775.1,
+      "foir": 21.7
+    },
+    "labels": [
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other",
+      "salary",
+      "emi",
+      "other",
+      "other",
+      "other",
+      "other"
+    ],
+    "net": [
+      75000.0,
+      75000.0,
+      75000.0
+    ],
+    "rules": {
+      "POL-001": "pass",
+      "POL-002": "pass",
+      "POL-003": "pass",
+      "POL-004": "pass",
+      "POL-005": "pass",
+      "POL-006": "pass",
+      "POL-007": "pass",
+      "POL-008": "pass",
+      "POL-009": "fail"
+    },
+    "issues": []
+  }
+}
