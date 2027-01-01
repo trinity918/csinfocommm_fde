@@ -1,0 +1,89 @@
+import { FileSearch, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { type CounterOffer, type CounterOption, money, plural } from './api'
+
+export type Preset = { principal: number; months: number; label: string }
+
+function Option({
+  heading,
+  option,
+  load,
+}: {
+  heading: string
+  option: CounterOption
+  load?: (preset: Preset) => void
+}) {
+  return (
+    <div className="counter-option">
+      <small>{heading}</small>
+      <strong>
+        {money(option.principal)} over {plural(option.months, 'month')}
+      </strong>
+      <span>
+        EMI {money(option.emi)} · FOIR {option.foir}%
+      </span>
+      {load && (
+        <button
+          type="button"
+          className="link"
+          onClick={() => load({ principal: option.principal, months: option.months, label: heading })}
+        >
+          <SlidersHorizontal size={15} />
+          Load into Simulate
+        </button>
+      )}
+    </div>
+  )
+}
+
+export default function CounterOfferCard({
+  offer,
+  load,
+  focus,
+}: {
+  offer?: CounterOffer
+  load?: (preset: Preset) => void
+  focus?: (title: string, ids: string[]) => void
+}) {
+  if (!offer) return null
+  if (!offer.needed)
+    return (
+      <p className="counter-quiet">
+        Requested terms meet the FOIR cap of {offer.cap_pct}%. No restructure needed.
+      </p>
+    )
+  return (
+    <section className="counter-offer" aria-labelledby="counter-title">
+      <h3 id="counter-title">FOIR counter-offer</h3>
+      <p className="tiny">
+        The requested terms exceed the {offer.cap_pct}% FOIR cap (POL-002). These terms would meet it. They
+        address FOIR only, and whether to offer them is the officer's decision.
+      </p>
+      {!offer.available ? (
+        <p className="counter-none">{offer.reason ?? 'No terms within policy meet the FOIR cap.'}</p>
+      ) : (
+        <div className="counter-options">
+          {offer.max_principal && (
+            <Option heading="Largest principal at the requested tenure" option={offer.max_principal} load={load} />
+          )}
+          {offer.min_months && (
+            <Option heading="Shortest tenure for the requested principal" option={offer.min_months} load={load} />
+          )}
+        </div>
+      )}
+      {!!offer.other_blockers.length && (
+        <p className="counter-blockers" role="note">
+          <TriangleAlert size={15} />
+          Restructuring alone will not make this case approvable. {offer.other_blockers.join(', ')}{' '}
+          {offer.other_blockers.length === 1 ? 'also fails' : 'also fail'} and must be resolved separately.
+        </p>
+      )}
+      <p className="tiny">{offer.formula}</p>
+      {focus && !!offer.sources.length && (
+        <button type="button" className="link" onClick={() => focus('FOIR counter-offer', offer.sources)}>
+          <FileSearch size={15} />
+          View evidence ({offer.sources.length})
+        </button>
+      )}
+    </section>
+  )
+}

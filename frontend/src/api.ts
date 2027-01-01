@@ -49,6 +49,20 @@ export type Assessment = {
   rules: Rule[]
   issues: string[]
   note: string
+  counter_offer?: CounterOffer
+}
+export type CounterOption = { principal: number; months: number; emi: number; foir: number }
+// Deterministic FOIR restructure from the engine. It addresses POL-002 only.
+export type CounterOffer = {
+  available: boolean
+  reason: string | null
+  needed: boolean
+  cap_pct: number
+  max_principal: CounterOption | null
+  min_months: CounterOption | null
+  other_blockers: string[]
+  formula: string
+  sources: string[]
 }
 export type Correction = { row_id: string; label: string; reason: string }
 export type Version = {

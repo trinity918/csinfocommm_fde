@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -27,6 +27,7 @@ import Evidence, { type EvidenceSelection, type FocusSources } from './Evidence'
 import { Correct, Difference, Simulate, type Edit } from './Actions'
 import { Checklist, DiscrepancyCard } from './Checks'
 import Draft from './Draft'
+import CounterOfferCard, { type Preset } from './CounterOffer'
 import { DecisionRecord, title } from './DecisionPanel'
 import {
   type Discrepancy,
@@ -47,10 +48,12 @@ function RuleLine({
   rule,
   focus,
   discrepancies,
+  children,
 }: {
   rule: Rule
   focus: FocusSources
   discrepancies: Discrepancy[]
+  children?: ReactNode
 }) {
   const Icon = rule.status === 'pass' ? Check : rule.status === 'fail' ? X : CircleHelp
   return (
@@ -81,6 +84,7 @@ function RuleLine({
         {discrepancies.map((d) => (
           <DiscrepancyCard key={d.source} d={d} view={() => focus(rule.id + ' · ' + rule.title, [d.source])} />
         ))}
+        {children}
         <p className="tiny">If failed · {rule.effect}</p>
         {!!rule.sources.length && (
           <button className="link" onClick={() => focus(rule.id + ' · ' + rule.title, rule.sources)}>
@@ -98,7 +102,7 @@ type Tab = (typeof tabs)[number]
 
 export default function Workspace({ item, update }: { item: Case; update: (item: Case) => void }) {
   const [tab, changeTab] = useState<Tab>('Overview')
-  const [simulate, setSimulate] = useState(false)
+  const [simulate, setSimulate] = useState<Preset | boolean>(false)
   const [edit, setEdit] = useState<Edit>()
   const [label, setLabel] = useState('')
   const spans = useMemo(
@@ -307,7 +311,11 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                     rule={rule}
                     focus={focus}
                     discrepancies={rule === integrity ? discrepancies : []}
-                  />
+                  >
+                    {rule.id === 'POL-002' && result.counter_offer?.needed && (
+                      <CounterOfferCard offer={result.counter_offer} load={setSimulate} focus={focus} />
+                    )}
+                  </RuleLine>
                 ))}
               </>
             )}
@@ -427,6 +435,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
             {tab === 'Draft' && (
               <Draft item={item} version={version} spans={spans} saved={update}>
                 <Checklist items={items} focus={focus} correct={correct} compact />
+                <CounterOfferCard offer={result.counter_offer} load={setSimulate} focus={focus} />
               </Draft>
             )}
           </div>
@@ -439,7 +448,13 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
           saved={saved}
         />
       </div>
-      {simulate && <Simulate item={item} close={() => setSimulate(false)} />}
+      {simulate && (
+        <Simulate
+          item={item}
+          preset={typeof simulate === 'object' ? simulate : undefined}
+          close={() => setSimulate(false)}
+        />
+      )}
       {edit && <Correct item={item} edit={edit} close={() => setEdit(undefined)} saved={saved} />}
     </main>
   )

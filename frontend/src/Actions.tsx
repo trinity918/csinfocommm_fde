@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Save, SlidersHorizontal } from 'lucide-react'
 import {
   type Assessment,
@@ -13,6 +13,7 @@ import {
   readable,
 } from './api'
 import { TermsFields } from './Upload'
+import CounterOfferCard, { type Preset } from './CounterOffer'
 import { Alert, Decision, Modal } from './shared'
 
 export function Difference({
@@ -81,11 +82,16 @@ export function Difference({
   )
 }
 
-export function Simulate({ item, close }: { item: Case; close: () => void }) {
+export function Simulate({ item, close, preset }: { item: Case; close: () => void; preset?: Preset }) {
   const [result, setResult] = useState<Assessment>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
   const base = latest(item).result
+  // A loaded counter-offer is compared straight away so one click shows the outcome.
+  useEffect(() => {
+    if (preset) form.current?.requestSubmit()
+  }, [preset])
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
@@ -109,6 +115,7 @@ export function Simulate({ item, close }: { item: Case; close: () => void }) {
   return (
     <Modal title="Simulate loan terms" close={close}>
       <form
+        ref={form}
         onSubmit={submit}
         onChange={() => {
           setError('')
@@ -120,7 +127,12 @@ export function Simulate({ item, close }: { item: Case; close: () => void }) {
             Compare a scenario with the current assessment. The application and its history will stay
             unchanged.
           </p>
-          <TermsFields terms={item.terms} />
+          {preset && (
+            <p className="preset-note" role="note">
+              Loaded from the FOIR counter-offer: {preset.label.toLowerCase()}.
+            </p>
+          )}
+          <TermsFields terms={preset ? { ...item.terms, principal: preset.principal, months: preset.months } : item.terms} />
           <label>
             Policy version
             <select name="policy_version" defaultValue={base.policy_version}>
@@ -135,6 +147,7 @@ export function Simulate({ item, close }: { item: Case; close: () => void }) {
           {result && (
             <div aria-live="polite">
               <Difference before={base} after={result} simulation />
+              <CounterOfferCard offer={result.counter_offer} />
             </div>
           )}
         </fieldset>
