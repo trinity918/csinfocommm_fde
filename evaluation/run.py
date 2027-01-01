@@ -1,4 +1,9 @@
-"""Run a single-provider, text-only comparison against a frozen reference split."""
+"""Run a single-provider, text-only comparison against a frozen reference set.
+
+By default it scores data/samples against evaluation/truth.json (one split).
+With --dataset DIR it scores every case in DIR/truth.json, reading
+DIR/cases/<ID>/{terms.json, statement.pdf, salary.pdf}.
+"""
 
 import argparse
 import hashlib
@@ -29,6 +34,8 @@ def score(gold, predictions):
     support, predicted, hits = Counter(), Counter(), Counter()
     counts, fields = Counter(), Counter()
     decisions = net = expected_net = 0
+    rule_hits = rule_total = issue_hits = issue_total = 0
+    confusion = Counter()
     cases = {}
     for key, truth in gold.items():
         output = predictions.get(key, {})
@@ -37,6 +44,21 @@ def score(gold, predictions):
         case = {k: v for k, v in output.items() if k not in ("labels", "facts", "net")}
         case["expected"] = truth["decision"]
         decisions += truth["decision"] == output.get("decision")
+        confusion[f"{truth['decision']} -> {output.get('decision', 'Failure')}"] += 1
+        # Optional per-rule statuses and issue presence, when the truth records them.
+        if "rules" in truth:
+            got = output.get("rules", {})
+            for rule, status in truth["rules"].items():
+                rule_total += 1
+                if got.get(rule) == status:
+                    rule_hits += 1
+                elif "decision" in output:
+                    case.setdefault("wrong_rules", {})[rule] = [status, got.get(rule)]
+        if "issues" in truth:
+            issue_total += 1
+            issue_hits += "decision" in output and bool(truth["issues"]) == bool(
+                output.get("issues")
+            )
         support.update(expected)
         predicted.update(labels)
         wrong = {}
@@ -82,6 +104,9 @@ def score(gold, predictions):
         "completed": len(completed),
         "failures": len(gold) - len(completed),
         "decisions": accuracy(decisions, len(gold)),
+        "decision_confusion": dict(sorted(confusion.items())),
+        "rule_status": accuracy(rule_hits, rule_total),
+        "issue_presence": accuracy(issue_hits, issue_total),
         "facts": accuracy(sum(fields.values()), sum(counts.values())),
         "by_field": {k: accuracy(fields[k], counts[k]) for k in counts},
         "net_evidence": accuracy(net, expected_net),
@@ -100,7 +125,12 @@ def evaluate(folder, router):
     files = [
         (name, (folder / name).read_bytes()) for name in ("statement.pdf", "salary.pdf")
     ]
-    docs, _ = read_files(files)
+    try:
+        docs, _ = read_files(files)
+    except ValueError as exc:
+        # The service would answer 422. A refusal is an outcome, not a failure.
+        return {"decision": "UploadRejected", "issues": [str(exc)], "rules": {},
+                "facts": {}, "labels": [], "net": [], "attempt_errors": []}
     # Give both providers exactly the same text, even for an OCR page.
     output = analyze(router, docs, [], terms, cache=False)
     result = output["result"]
@@ -121,6 +151,9 @@ def evaluate(folder, router):
         "output_tokens": output["output_tokens"],
         "attempt_errors": output["fallback"],
         "issues": result["issues"],
+        "rules": {r["id"]: r["status"] for r in result["rules"]},
+        "provider": output["provider"],
+        "model": output["model"],
     }
 
 
@@ -129,6 +162,11 @@ def main():
     parser.add_argument("--provider", required=True, choices=["groq", "gemini"])
     parser.add_argument("--model")
     parser.add_argument("--split", choices=["dev", "test"], default="test")
+    parser.add_argument(
+        "--dataset",
+        type=Path,
+        help="Folder with truth.json and cases/<ID>/. Scores every case; ignores --split.",
+    )
     parser.add_argument("--pause", type=float, default=14, help="Seconds between cases")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -140,19 +178,27 @@ def main():
     if args.model:
         provider = Provider(provider.name, args.model, provider.key)
     router = Router([provider])
-    reference = (ROOT / "evaluation" / "truth.json").read_bytes()
-    gold = {
-        key: row
-        for key, row in json.loads(reference).items()
-        if row["split"] == args.split
-    }
-    folder = ROOT / "data" / "samples"
+    if args.dataset:
+        dataset = args.dataset.resolve()
+        reference = (dataset / "truth.json").read_bytes()
+        gold = json.loads(reference)
+        folder = dataset / "cases"
+        split = "all"
+    else:
+        reference = (ROOT / "evaluation" / "truth.json").read_bytes()
+        gold = {
+            key: row
+            for key, row in json.loads(reference).items()
+            if row["split"] == args.split
+        }
+        folder = ROOT / "data" / "samples"
+        split = args.split
     if not all(
         (folder / key / name).is_file()
         for key in gold
         for name in ("terms.json", "statement.pdf", "salary.pdf")
     ):
-        parser.error("Missing cases. Run python data/generate.py first.")
+        parser.error("Missing case files for the selected reference set.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     started = datetime.now(UTC).isoformat(timespec="seconds")
     outputs = {}
@@ -171,7 +217,8 @@ def main():
     report = {
         "provider": provider.name,
         "model": provider.model,
-        "split": args.split,
+        "dataset": str(args.dataset) if args.dataset else "data/samples",
+        "split": split,
         "started_utc": started,
         "truth_sha256": hashlib.sha256(reference).hexdigest(),
         "mode": "Text only, no cache or provider fallback. Token counts cover successful responses only.",
