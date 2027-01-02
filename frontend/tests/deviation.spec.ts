@@ -41,7 +41,7 @@ test('approving a FOIR reject at the requested terms is an acknowledged, flagged
   await expect(record).toContainText('Approved although POL-002 fails at the approved terms.')
 
   await page.getByRole('link', { name: 'Review queue' }).click()
-  const row = page.getByRole('row').filter({ hasText: '#' + id })
+  const row = page.getByRole('row').filter({ has: page.getByText('#' + id, { exact: true }) })
   await expect(row.locator('.deviation-badge')).toHaveText('Deviation')
   expect(errors).toEqual([])
 })
@@ -77,7 +77,7 @@ test('approving at compliant counter-offer terms is not a deviation', async ({ p
   // UX2-5: the approved terms are visible outside the record.
   await expect(page.locator('.officer-line')).toContainText('Officer decision: Approve at ₹1,16,838.62 · 24 mo by Dev Officer')
   await page.getByRole('link', { name: 'Review queue' }).click()
-  const row = page.getByRole('row').filter({ hasText: '#' + id })
+  const row = page.getByRole('row').filter({ has: page.getByText('#' + id, { exact: true }) })
   await expect(row).toContainText('Decided')
   await expect(row.locator('.officer-status small')).toContainText('Approve · ₹1,16,838.62 · 24 mo · Dev Officer')
   await expect(row.locator('.deviation-badge')).toHaveCount(0)

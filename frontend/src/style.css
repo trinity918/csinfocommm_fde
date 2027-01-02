@@ -368,6 +368,12 @@ tbody tr:hover {
 .who strong {
   white-space: nowrap;
 }
+.who .duplicate {
+  display: block;
+  color: var(--amber);
+  font-weight: 600;
+  letter-spacing: 0;
+}
 .who .scenario {
   letter-spacing: 0;
   color: var(--muted);
@@ -551,6 +557,14 @@ textarea {
 .file small {
   margin-left: auto;
   white-space: nowrap;
+}
+.duplicate-warning {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warm);
+  color: var(--amber);
+  font-size: 13px;
+  margin: 0;
 }
 .outage {
   padding: 10px 12px;

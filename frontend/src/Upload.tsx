@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, FileText, CloudUpload, X, ShieldCheck } from 'lucide-react'
-import { api, sampleFiles, type Sample, type Case, type Terms } from './api'
+import { api, sampleFiles, type CasePreview, type Sample, type Case, type Terms } from './api'
 import { Alert, Loading, Modal } from './shared'
+import { currentMonthStatement, requiredMonths } from './dates'
 
 export function TermsFields({ terms }: { terms?: Terms }) {
   return (
@@ -73,37 +74,32 @@ function validate(files: File[]) {
   return ''
 }
 
-// Both policy versions need the three full calendar months before the
-// application date (POL-006), with a statement and a salary slip for each.
-const EVIDENCE_MONTHS = 3
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-export function requiredMonths(applicationDate: string) {
-  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(applicationDate)
-  if (!match) return ''
-  const index = Number(match[1]) * 12 + Number(match[2]) - 1
-  const months = Array.from({ length: EVIDENCE_MONTHS }, (_, k) => index - EVIDENCE_MONTHS + k)
-  const years = new Set(months.map((m) => Math.floor(m / 12)))
-  const name = (m: number) => MONTHS[m % 12] + (years.size > 1 ? ' ' + Math.floor(m / 12) : '')
-  const names = months.map(name)
-  return names.slice(0, -1).join(', ') + ' and ' + names.at(-1) + (years.size > 1 ? '' : ' ' + [...years][0])
-}
-
 export default function Upload({
   sample,
   close,
   open,
   offline = false,
+  existing = [],
 }: {
   sample: Sample | null
   close: () => void
   open: (item: Case) => void
   // No AI provider is configured or reachable, so analysis will fail.
   offline?: boolean
+  // The current queue, for the duplicate-application warning.
+  existing?: CasePreview[]
 }) {
+  const [form, setForm] = useState({
+    name: sample?.name ?? '',
+    principal: String(sample?.terms.principal ?? ''),
+    annual_rate: String(sample?.terms.annual_rate ?? ''),
+    months: String(sample?.terms.months ?? ''),
+  })
+  const [hashes, setHashes] = useState<string[]>([])
   const [files, setFiles] = useState<File[]>([])
   const [applied, setApplied] = useState(sample?.terms.application_date ?? '')
   const months = requiredMonths(applied)
+  const current = currentMonthStatement(applied)
   const [loading, setLoading] = useState(!!sample)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -130,6 +126,31 @@ export default function Upload({
   useEffect(() => {
     if (error || busy) feedback.current?.scrollIntoView({ block: 'nearest' })
   }, [error, busy])
+  // SHA-256 of each attached PDF, compared with the hashes already in the queue.
+  useEffect(() => {
+    let active = true
+    Promise.all(
+      files.map(async (f) => {
+        const digest = await crypto.subtle.digest('SHA-256', await f.arrayBuffer())
+        return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+      }),
+    )
+      .then((list) => active && setHashes(list))
+      .catch(() => active && setHashes([]))
+    return () => {
+      active = false
+    }
+  }, [files])
+  const sameName = (a: string) => a.toLowerCase().split(/\s+/).filter(Boolean).join(' ')
+  const duplicates = existing.filter(
+    (c) =>
+      (form.name.trim() !== '' &&
+        sameName(c.name) === sameName(form.name) &&
+        c.terms.principal === Number(form.principal) &&
+        c.terms.annual_rate === Number(form.annual_rate) &&
+        c.terms.months === Number(form.months)) ||
+      (c.document_hashes ?? []).some((h) => hashes.includes(h)),
+  )
   function add(incoming: FileList | null) {
     if (!incoming?.length) return
     const updated = [...files, ...Array.from(incoming)]
@@ -158,7 +179,13 @@ export default function Upload({
   }
   return (
     <Modal title={sample ? 'Review sample ' + sample.id : 'New application'} close={close} busy={busy}>
-      <form onSubmit={submit}>
+      <form
+        onSubmit={submit}
+        onChange={(e) => {
+          const t = e.target as unknown as HTMLInputElement
+          if (t.name in form) setForm({ ...form, [t.name]: t.value })
+        }}
+      >
         {offline && (
           <p className="outage" role="status">
             Automatic reading is unavailable right now, so analysis will fail until it is restored. Existing
@@ -198,8 +225,13 @@ export default function Upload({
               <li>
                 Bank statements for{' '}
                 <strong>{months || 'the 3 full months before the application date'}</strong>, and the{' '}
-                {months ? 'three matching salary slips' : 'matching salary slips'}. Missing months are flagged and
-                send the draft to Refer.
+                {months ? 'three matching salary slips' : 'matching salary slips'}
+                {current && (
+                  <>
+                    , and a statement from <strong>{current}</strong> for the returned-payment window
+                  </>
+                )}
+                . Missing months are flagged and send the draft to Refer.
               </li>
               <li>
                 Every page must show <strong>SYNTHETIC SAMPLE</strong>.
@@ -265,6 +297,15 @@ export default function Upload({
               }}
             />
           </div>
+          {!!duplicates.length && (
+            <p className="duplicate-warning" role="status">
+              Possible duplicate: {duplicates.length === 1 ? 'an application' : duplicates.length + ' applications'}{' '}
+              for the same applicant and terms, or with an identical PDF, already{' '}
+              {duplicates.length === 1 ? 'exists' : 'exist'} (
+              {duplicates.map((d) => '#' + d.id.slice(0, 8) + ' ' + d.name).join(', ')}). Continue only if this is a
+              new application.
+            </p>
+          )}
           <label className="consent">
             <input name="synthetic" type="checkbox" value="true" required />
             <span>

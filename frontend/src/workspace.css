@@ -202,6 +202,28 @@
   flex: none;
   margin-top: 1px;
 }
+.term {
+  text-decoration: underline dotted #9aa8a5;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.saved-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 18px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mint);
+  color: var(--action);
+  font-size: 13px;
+}
+.saved-notice span {
+  flex: 1;
+}
+.saved-notice .link {
+  font-size: 13px;
+}
 .fact .working {
   font-variant-numeric: tabular-nums;
   color: #1b2a28;

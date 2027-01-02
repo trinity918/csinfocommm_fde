@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Gavel, ShieldAlert } from 'lucide-react'
 import {
   type Case,
+  HELP,
   type LoanTerms,
   type Officer,
   type OfficerDecision,
@@ -81,7 +82,11 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
           </span>
         )}
         {record.deviation && <span className="badge deviation-badge">Deviation</span>}
-        {record.integrity_override_reason && <span className="badge alert-badge">Approved with open items</span>}
+        {record.integrity_override_reason && (
+          <span className="badge alert-badge" title={HELP.openApproval}>
+            Approved with open items
+          </span>
+        )}
         {superseded && <span className="badge muted-badge">Superseded by a later version</span>}
       </div>
       <p className="record-meta">
@@ -159,7 +164,7 @@ export default function DecisionPanel({
 
   if (current)
     return (
-      <section className="decision-panel" aria-labelledby="decision-title">
+      <section className="decision-panel recorded" aria-labelledby="decision-title">
         <h3 id="decision-title">
           <Gavel size={16} /> Officer decision recorded
         </h3>

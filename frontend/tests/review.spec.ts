@@ -79,8 +79,10 @@ test("synthetic PDFs to source evidence, simulation, officer correction, replay 
     .getByLabel("Review reason")
     .fill("Confirm whether the debit represents an active loan.");
   await page.getByRole("button", { name: "Save and recalculate" }).click();
+  await expect(page.locator(".saved-notice")).toContainText("Draft Approve → Refer.");
+  await page.locator(".saved-notice").getByRole("button", { name: "View changes" }).click();
   await expect(page.locator(".history").first()).toContainText(
-    "emi → uncertain",
+    "EMI → Uncertain",
   );
   await expect(page.locator(".verdict .decision")).toHaveText("Refer");
   await page.reload();
@@ -98,6 +100,7 @@ test("synthetic PDFs to source evidence, simulation, officer correction, replay 
     .fill("The statement explicitly identifies the car loan EMI.");
   await page.getByRole("button", { name: "Save and recalculate" }).click();
   await expect(page.locator(".verdict .decision")).toHaveText("Approve");
+  await page.getByRole("tab", { name: "History", exact: true }).click();
   await expect(page.locator(".history")).toHaveCount(3);
   await fits(page);
   await page.getByRole("button", { name: "Decide", exact: true }).click();
@@ -137,5 +140,6 @@ test("Hindi scan requires each monetary field to be matched to the source", asyn
     await expect(page.locator(".verify-form")).toHaveCount(0);
   }
   await expect(page.locator(".verdict .decision")).toHaveText("Approve");
+  await page.getByRole("tab", { name: "History", exact: true }).click();
   await expect(page.locator(".history")).toHaveCount(4);
 });

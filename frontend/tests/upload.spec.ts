@@ -33,3 +33,22 @@ test('the upload form warns when automatic reading is unavailable', async ({ pag
   await page.getByRole('button', { name: 'New application' }).click()
   await expect(page.locator('.outage')).toContainText('Automatic reading is unavailable right now')
 })
+
+// QA2-15: after the 1st, the return window needs the current month's statement
+// up to the day before; the hint and the checklist both say which one.
+test('a mid-month application asks for the current month statement', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: /^Samples/ }).click()
+  await page.getByRole('button', { name: 'Use sample C01' }).click()
+  await expect(page.getByText('salary.pdf', { exact: true })).toBeVisible()
+  await page.getByLabel('Application date').fill('2026-10-15')
+  await expect(page.getByRole('list', { name: 'Required documents' })).toContainText(
+    'and a statement from 1 Oct through 14 Oct 2026 for the returned-payment window',
+  )
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Analyse case' }).click()
+  await expect(page.locator('.verdict .decision')).toHaveText('Refer', { timeout: 135_000 })
+  await expect(page.locator('.checklist')).toContainText(
+    'Request the statement for 1 Oct through 14 Oct 2026 so the returned-payment window is fully covered.',
+  )
+})

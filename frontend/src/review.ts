@@ -13,6 +13,7 @@ import {
   money,
   prettyMonth,
 } from './api'
+import { currentMonthStatement, requiredMonths } from './dates'
 
 type DocRecord = Doc['records'][number]
 export type Discrepancy = {
@@ -320,6 +321,20 @@ function friendlyReason(reason: string, kind: 'statement' | 'slip') {
   return reason.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase())
 }
 
+// Which statement closes a return-window gap: the current month up to the day
+// before the application date, or else the statement months themselves.
+function coverageRequest(item: Case) {
+  const applied = item.terms.application_date
+  const current = currentMonthStatement(applied)
+  const hasCurrent = item.documents.some((d) =>
+    d.records.some((r) => r.kind === 'statement' && r.month === applied.slice(0, 7)),
+  )
+  if (current && !hasCurrent)
+    return 'Request the statement for ' + current + ' so the returned-payment window is fully covered.'
+  return 'Request statements that cover every day of the returned-payment window, for ' + requiredMonths(applied) +
+    (current ? ' and ' + current : '') + '.'
+}
+
 // Map each engine issue to the evidence it concerns so the officer can act on it.
 export function openItems(item: Case, version: Version, pending: Set<string>): OpenItem[] {
   const details = issueDetails(version)
@@ -334,6 +349,9 @@ export function openItems(item: Case, version: Version, pending: Set<string>): O
   }))
   items.push(...(details ? detailItems(details, pending) : legacyItems(item, version, pending)))
   sameDelta(items)
+  // A return-window gap names the statement to request.
+  const gap = items.find((i) => /^Statements do not cover /.test(i.text))
+  if (gap) gap.detail = coverageRequest(item)
   // Page read warnings that match required documents become one row per file.
   const byFile = new Map<string, { entries: Unreadable[]; warnings: OpenItem[] }>()
   for (const entry of version.result.unreadable_documents ?? []) {

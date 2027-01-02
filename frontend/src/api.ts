@@ -174,6 +174,9 @@ export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> &
   missing_documents?: number
   // Issues that are unreadable pages of required documents (part of open_items).
   unreadable_documents?: number
+  // Other cases with the same applicant and terms, or an identical PDF.
+  duplicates?: string[]
+  document_hashes?: string[]
 }
 export type Health = { status: string; providers: string[]; version?: string }
 
@@ -265,6 +268,31 @@ export const readable = (text: string) =>
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => prettyDate(d))
     .replace(/\b\d{4}-(0[1-9]|1[0-2])\b/g, (m) => prettyMonth(m))
     .replace(/\b1 unresolved issues\b/g, '1 unresolved issue')
+// Officer-facing names for transaction classifications.
+const LABEL_NAMES: Record<string, string> = {
+  salary: 'Salary',
+  bonus: 'Bonus',
+  refund: 'Refund',
+  emi: 'EMI',
+  bounce: 'Returned payment',
+  subscription: 'Subscription',
+  transfer: 'Transfer',
+  other: 'Other',
+  uncertain: 'Uncertain',
+}
+export const displayLabel = (label: string) => LABEL_NAMES[label] ?? label
+
+// Plain explanations for terms of art, shown as tooltips next to them.
+export const HELP: Record<string, string> = {
+  foir: 'Fixed obligations to income ratio: all monthly loan EMIs, including the new one, as a share of monthly net income.',
+  eligible_principal:
+    'The largest principal that keeps FOIR within the cap at the requested rate and tenure. Not an approved limit.',
+  provisional: 'Relies on evidence with an open item in the checklist. Resolve it before relying on this figure.',
+  rule: 'Policy rule ID. Each rule is listed on the Policy tab and in the policy document.',
+  counter: 'Terms that would meet the FOIR cap: a smaller amount at the same tenure, or a longer tenure.',
+  openApproval: 'The officer approved while checklist items were unresolved and recorded why.',
+}
+
 export const fieldName = (key: string) =>
   (
     ({
@@ -274,7 +302,7 @@ export const fieldName = (key: string) =>
       bounces: 'Bounced payments',
       proposed_emi: 'Proposed EMI',
       foir: 'FOIR',
-      eligible_principal: 'Eligible principal',
+      eligible_principal: 'FOIR-based maximum loan',
       mismatch_pct: 'Salary mismatch',
     }) as Record<string, string>
   )[key] ?? key.replaceAll('_', ' ')

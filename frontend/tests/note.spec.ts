@@ -41,6 +41,7 @@ test('the printed note and text export reflect the recorded decision', async ({ 
   // UX2-12: the sign-off carries the decision, so the on-screen card and the
   // case header are not printed.
   await expect(page.locator('.draft .decision-record')).toBeHidden()
+  await expect(page.locator('.decision-panel')).toBeHidden()
   await expect(page.locator('.case-header')).toBeHidden()
   await expect(page.locator('.print-head')).toContainText('Decision note')
   await expect(page.locator('.print-head')).not.toContainText('Draft')

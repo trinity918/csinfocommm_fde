@@ -139,6 +139,10 @@
   font-size: 13px;
 }
 @media print {
+  /* The printed sign-off carries the recorded decision. */
+  .decision-panel.recorded {
+    display: none;
+  }
   .decision-panel form,
   .decision-panel > .tiny {
     display: none;

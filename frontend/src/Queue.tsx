@@ -9,10 +9,24 @@ type Sort = 'name' | 'amount' | 'tenor' | 'date'
 // Open items other than missing documents and unreadable pages, as the checklist counts them.
 const rowsOpen = (c: CasePreview) =>
   (c.open_items ?? 0) - (c.missing_documents ?? 0) - (c.unreadable_documents ?? 0)
+// Queue filters: draft, officer status (with deviation and duplicate), open items.
+function matches(c: CasePreview, draft: string, status: string, open: string) {
+  if (draft && c.decision !== draft) return false
+  if (status === 'deviation' && !c.deviation) return false
+  if (status === 'duplicate' && !c.duplicates?.length) return false
+  if (['pending', 'decided', 'superseded'].includes(status) && (c.decision_status ?? 'pending') !== status)
+    return false
+  if (open === 'open' && !c.open_items) return false
+  if (open === 'none' && !!c.open_items) return false
+  return true
+}
+
 type QueueProps = { cases: CasePreview[]; samples: Sample[]; start: (sample: Sample | null) => void }
 export default function Queue({ cases, samples, start }: QueueProps) {
   const [showSamples, setShowSamples] = useState(!cases.length && !!samples.length)
   const [filter, setFilter] = useState('')
+  const [status, setStatus] = useState('')
+  const [open, setOpen] = useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('date')
   const [direction, setDirection] = useState(-1)
@@ -23,7 +37,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
       (item.id + ' ' + item.name + ' ' + ('files' in item ? (item.scenario ?? '') : ''))
         .toLowerCase()
         .includes(query.toLowerCase().trim()) &&
-      (showSamples || !filter || ('decision' in item && item.decision === filter)),
+      (showSamples || !('decision' in item) || matches(item, filter, status, open)),
   )
   function compare(a: CasePreview | Sample, b: CasePreview | Sample) {
     switch (sort) {
@@ -58,6 +72,8 @@ export default function Queue({ cases, samples, start }: QueueProps) {
     setShowSamples(view === 'Samples')
     setQuery('')
     setFilter('')
+    setStatus('')
+    setOpen('')
   }
   return (
     <main className="queue">
@@ -101,10 +117,29 @@ export default function Queue({ cases, samples, start }: QueueProps) {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
-              <option value="">All recommendations</option>
+              <option value="">All drafts</option>
               {['Approve', 'Refer', 'Reject'].map((d) => (
-                <option key={d}>{d}</option>
+                <option key={d} value={d}>
+                  Draft {d}
+                </option>
               ))}
+            </select>
+          )}
+          {!showSamples && (
+            <select aria-label="Filter officer decision" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All officer statuses</option>
+              <option value="pending">Pending decision</option>
+              <option value="decided">Decided</option>
+              <option value="superseded">Superseded</option>
+              <option value="deviation">Policy deviation</option>
+              <option value="duplicate">Possible duplicate</option>
+            </select>
+          )}
+          {!showSamples && (
+            <select aria-label="Filter open items" value={open} onChange={(e) => setOpen(e.target.value)}>
+              <option value="">Any open items</option>
+              <option value="open">With open items</option>
+              <option value="none">None open</option>
             </select>
           )}
         </div>
@@ -145,6 +180,14 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                           <span className="scenario"> · {item.scenario}</span>
                         )}
                       </small>
+                      {isCase && !!item.duplicates?.length && (
+                        <small
+                          className="duplicate"
+                          title="Same applicant name and loan terms, or an identical uploaded PDF"
+                        >
+                          Possible duplicate of {item.duplicates.map((d) => '#' + d.slice(0, 8)).join(', ')}
+                        </small>
+                      )}
                     </td>
                     <td className="amount">{money(item.terms.principal)}</td>
                     <td className="tenor">{item.terms.months} mo</td>
@@ -236,6 +279,8 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                 onClick={() => {
                   setFilter('')
                   setQuery('')
+                  setStatus('')
+                  setOpen('')
                 }}
               >
                 Clear search and filters

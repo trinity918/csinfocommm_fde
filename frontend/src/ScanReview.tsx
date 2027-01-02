@@ -137,10 +137,20 @@ export function ReviewForm({
                       if (e.target.checked) next.add(id)
                       else next.delete(id)
                       setTicked(next)
-                      show?.(id)
+                      // Move on to the next field still to compare.
+                      const todo = mode.ids.find((other) => !next.has(other))
+                      show?.(e.target.checked && todo ? todo : id)
                     }}
                   />
-                  <span>
+                  <span
+                    onMouseDown={(e) => {
+                      // Clicking the text shows the field on the page without ticking it.
+                      e.preventDefault()
+                      show?.(id)
+                    }}
+                    onClick={(e) => e.preventDefault()}
+                    className="field-text"
+                  >
                     {fieldLabel(item, id)} {read != null ? money(read) : ''} matches the scan
                     {span && <small> · “{span.text}”</small>}
                     {span && span.confidence < LOW_CONFIDENCE && (

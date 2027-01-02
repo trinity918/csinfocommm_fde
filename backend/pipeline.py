@@ -6,7 +6,7 @@ from time import monotonic
 
 import pymupdf
 
-from .documents import extract
+from .documents import DocumentTimeout, extract
 from .engine import assess
 from .inference import screen
 
@@ -22,13 +22,20 @@ def read_files(files):
         for n, (name, content) in enumerate(files):
             digest = hashlib.sha256(content).hexdigest()
             if digest in seen:
-                raise ValueError("Remove duplicate PDFs before submitting.")
+                raise ValueError(
+                    f"{name} is identical to another attached file. Remove the duplicate."
+                )
             seen.add(digest)
             if not content.startswith(b"%PDF-"):
-                raise ValueError("Only PDF documents are supported.")
+                raise ValueError(f"{name} is not a PDF file. Only PDF documents are supported.")
             try:
                 # extract() enforces encryption and the page limit.
-                doc = extract(content, f"d{n}", name, deadline=deadline)
+                try:
+                    doc = extract(content, f"d{n}", name, deadline=deadline)
+                except DocumentTimeout:
+                    raise
+                except ValueError as exc:
+                    raise ValueError(f"{name}: {exc}") from exc
                 with pymupdf.open(stream=content, filetype="pdf") as pdf:
                     doc.update(verified=[], sha256=digest)
                     for page in pdf:
@@ -63,7 +70,7 @@ def read_files(files):
                                     )
                     docs.append(doc)
             except (RuntimeError, pymupdf.FileDataError) as e:
-                raise ValueError("Could not read the PDF.") from e
+                raise ValueError(f"{name} could not be read as a PDF.") from e
     if not any(d["records"] for d in docs):
         raise ValueError(
             "No bank statement or salary slip could be read from these files. Check "

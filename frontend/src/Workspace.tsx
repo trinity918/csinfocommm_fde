@@ -25,6 +25,8 @@ import {
   readable,
   signed,
   valueOf,
+  displayLabel,
+  HELP,
 } from './api'
 import { Decision, Tabs, panelProps } from './shared'
 import Evidence, { type EvidenceSelection, type FocusSources } from './Evidence'
@@ -61,7 +63,7 @@ function changeSummary(item: Case, revision: number, c: Correction, before: Reco
       ? 'Scanned ' + entry.field + ' corrected: ' + money(entry.original) + ' → ' + money(entry.value)
       : 'Scanned amount corrected'
   }
-  const change = (before[ids[0]] ?? 'uncertain') + ' → ' + c.label
+  const change = displayLabel(before[ids[0]] ?? 'uncertain') + ' → ' + displayLabel(c.label)
   return ids.length > 1 ? plural(ids.length, 'transaction') + ': ' + change : change
 }
 
@@ -83,7 +85,7 @@ export const NearLimit = () => (
   </span>
 )
 
-const statusLabel = { pass: 'Pass', fail: 'Fail', unknown: 'Needs evidence' } as const
+const statusLabel = { pass: 'Pass', fail: 'Fail', unknown: "Can't assess yet" } as const
 
 function RuleLine({
   rule,
@@ -105,7 +107,7 @@ function RuleLine({
           {statusLabel[rule.status]}
         </span>
         <div>
-          <small>{rule.id}</small>
+          <small title={HELP.rule}>{rule.id}</small>
           <strong>{rule.title}</strong>
           {rule.status === 'pass' && (
             <small className="rule-observed">
@@ -207,12 +209,14 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
   }
   const takeOffer = (p: Preset) =>
     takeTerms({ principal: p.principal, months: p.months, annual_rate: item.terms.annual_rate })
+  // After a correction the officer stays where they were; a short notice
+  // links to the change in History.
+  const [notice, setNotice] = useState<{ number: number; before: string; after: string }>()
   function saved(next: Case) {
     setEdit(undefined)
+    const after = latest(next)
+    setNotice({ number: after.number, before: version.result.decision, after: after.result.decision })
     update(next)
-    setTab('History', latest(next))
-    setLabel('')
-    window.scrollTo(0, 0)
   }
   return (
     <main className="workspace">
@@ -279,6 +283,23 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
               </span>
             </button>
           </div>
+          {notice && notice.number === version.number && (
+            <p className="saved-notice" role="status">
+              <Check size={15} />
+              <span>
+                Saved as version {notice.number}.{' '}
+                {notice.before === notice.after
+                  ? 'Draft unchanged (' + notice.after + ').'
+                  : 'Draft ' + notice.before + ' → ' + notice.after + '.'}
+              </span>
+              <button className="link" onClick={() => setTab('History')}>
+                View changes
+              </button>
+              <button className="icon" aria-label="Dismiss" onClick={() => setNotice(undefined)}>
+                <X size={14} />
+              </button>
+            </p>
+          )}
           <Tabs id="assessment" label="Assessment sections" tabs={tabs} value={tab} change={(t) => setTab(t)} />
           <div className="review-content" key={tab} {...panelProps('assessment', tabs, tab)}>
             {tab === 'Overview' && (
@@ -323,8 +344,14 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                       }}
                     >
                       <summary>
-                        <span>{fieldName(key)}</span>
-                        {tentative && <span className="badge provisional">Provisional</span>}
+                        <span title={HELP[key]} className={HELP[key] ? 'term' : undefined}>
+                          {fieldName(key)}
+                        </span>
+                        {tentative && (
+                          <span className="badge provisional" title={HELP.provisional}>
+                            Provisional
+                          </span>
+                        )}
                         {result.rules.some((r) => r.id === RULE_OF[key] && r.borderline) && <NearLimit />}
                         <strong className={fact.value === null ? 'unknown-value' : ''}>{valueOf(fact)}</strong>
                         <ChevronDown size={15} />
@@ -389,7 +416,9 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                   >
                     <option value="">All labels</option>
                     {labels.map((l) => (
-                      <option key={l}>{l}</option>
+                      <option key={l} value={l}>
+                        {displayLabel(l)}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -402,11 +431,11 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                     const flag = flags.get(row.id)
                     return (
                       <div className={'transaction' + (flag ? ' flagged' : '')} key={row.id}>
-                        <button disabled={!span} onClick={() => focus('Transaction · ' + kind, [row.id])}>
+                        <button disabled={!span} onClick={() => focus('Transaction · ' + displayLabel(kind), [row.id])}>
                           <span>
                             <strong>{row.description}</strong>
                             <small>
-                              {prettyDate(row.date)} · {kind === 'emi' ? 'EMI' : kind}
+                              {prettyDate(row.date)} · {displayLabel(kind)}
                             </small>
                             {flag && (
                               <span className="chips">

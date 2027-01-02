@@ -76,7 +76,9 @@ def test_ceiling_can_be_re_derived_from_its_working(sample):
 
     fact = gold(sample)["facts"]["eligible_principal"]
     if fact["value"] is None:
-        pytest.skip("no ceiling")
+        # No ceiling without income and existing EMIs, so no working either.
+        assert fact["working"] is None
+        return
     amounts = [Decimal(a.replace(",", "")) for a in re.findall(r"₹([\d,]+\.\d+)", fact["working"])]
     income, existing, budget, budget_again, product, ceiling = amounts
     assert budget == budget_again

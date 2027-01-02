@@ -51,6 +51,7 @@ test('officer decides, a correction supersedes it, and an override needs a ratio
   await page.getByLabel('Review reason').fill('Confirm whether the debit is an active loan.')
   await page.getByRole('button', { name: 'Save and recalculate' }).click()
   await expect(page.locator('.verdict .decision')).toHaveText('Refer')
+  await page.getByRole('tab', { name: 'History', exact: true }).click()
   await expect(page.locator('.history').last()).toContainText('Officer: Approve')
   await expect(page.locator('.history').last()).toContainText('Superseded')
   await expect(page.locator('.history').first()).not.toContainText('Officer:')

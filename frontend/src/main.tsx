@@ -126,6 +126,7 @@ function App() {
         <Upload
           sample={upload}
           offline={!!health && !health.providers.length}
+          existing={cases}
           close={() => setUpload(undefined)}
           open={(record) => {
             setUpload(undefined)

@@ -174,6 +174,11 @@ READING_UNAVAILABLE = (
     "administrator to check the service."
 )
 
+READING_NOT_SET_UP = (
+    "Automatic reading is not set up on this server, so new applications cannot be "
+    "analysed. Nothing was saved. Ask your administrator."
+)
+
 FIELD_RULES = {
     "principal": "Loan amount must be more than 0 and at most 10,000,000,000.",
     "annual_rate": "Annual interest rate must be between 0 and 100%.",
@@ -349,6 +354,35 @@ def apply_edit(case, edit):
             correction=edit.model_dump(exclude_none=True),
         )
     )
+
+
+def duplicate_key(name, terms):
+    """Same applicant name (case and spacing ignored) and the same loan terms."""
+    return (
+        " ".join(str(name).casefold().split()),
+        float(terms["principal"]),
+        float(terms["annual_rate"]),
+        int(terms["months"]),
+    )
+
+
+def mark_duplicates(items):
+    """Each item lists other cases with the same applicant and terms, or any
+    identical uploaded PDF. A warning only: nothing is merged or blocked."""
+    for item in items:
+        item["document_hashes"] = [h for h in json.loads(item.pop("hashes") or "[]") if h]
+    for item in items:
+        key = duplicate_key(item["name"], item["terms"])
+        hashes = set(item["document_hashes"])
+        item["duplicates"] = [
+            other["id"]
+            for other in items
+            if other["id"] != item["id"]
+            and (
+                duplicate_key(other["name"], other["terms"]) == key
+                or hashes & set(other["document_hashes"])
+            )
+        ]
 
 
 def sanction(case, latest, decision):
@@ -597,6 +631,11 @@ def create_app(folder=None, router=None, password=None):
                 ),
                 0,
             ).label("unreadable_documents"),
+            # Content hashes of the uploaded PDFs, for the duplicate warning.
+            sa.literal_column(
+                "(SELECT json_group_array(json_extract(value, '$.sha256')) "
+                "FROM json_each(cases.data, '$.documents'))"
+            ).label("hashes"),
         ).order_by(sa.desc("created_at"), cases.c.id)
         with db.connect() as conn:
             items = [dict(row) for row in conn.execute(query).mappings()]
@@ -604,6 +643,7 @@ def create_app(folder=None, router=None, password=None):
             grouped = {}
             for row in decision_rows(conn):
                 grouped.setdefault(row["case_id"], []).append(row)
+        mark_duplicates(items)
         for item in items:
             item["open_items"] = item.pop("issues") + item["missing_documents"]
             item["scenario"] = SCENARIOS.get(item["name"])
@@ -706,7 +746,9 @@ def create_app(folder=None, router=None, password=None):
         except Unavailable as e:
             # Provider names, quotas and configuration stay in the server log.
             logging.getLogger("creditlens").warning("Inference unavailable: %s", e)
-            raise HTTPException(503, READING_UNAVAILABLE) from e
+            raise HTTPException(
+                503, READING_UNAVAILABLE if router.providers else READING_NOT_SET_UP
+            ) from e
         except ValueError as e:
             raise HTTPException(422, str(e).splitlines()[0]) from e
         finally:

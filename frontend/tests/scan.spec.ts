@@ -24,7 +24,13 @@ test('verify a whole scanned slip at once, then correct a misread amount', async
   await expect(boxes).toHaveCount(3)
   await expect(form).toContainText('Gross ₹62,000.00 matches the scan')
   await expect(form).toContainText('Net pay ₹58,000.00 matches the scan')
+  // UX2-14: clicking a row's text highlights that field without ticking it,
+  // and ticking a field moves on to the next unticked one.
+  await form.locator('.field-text').nth(2).click()
+  await expect(panel.locator('.excerpt > p').first()).toContainText('58,000')
+  await expect(boxes.nth(2)).not.toBeChecked()
   await boxes.nth(0).check()
+  await expect(panel.locator('.excerpt > p').first()).toContainText('4,000')
   await boxes.nth(1).check()
   await expect(form.getByRole('button', { name: 'Save and recalculate' })).toBeDisabled()
   // Ticking a field moves the page highlight to it.
@@ -33,7 +39,9 @@ test('verify a whole scanned slip at once, then correct a misread amount', async
   await expect(form).toContainText('3 of 3 checked')
   await form.getByRole('button', { name: 'Save and recalculate' }).click()
   await expect(page.locator('.verdict .decision')).toHaveText('Approve')
-  // One revision for the whole slip.
+  // One revision for the whole slip. The officer stays on Overview.
+  await expect(page.locator('.saved-notice')).toContainText('Saved as version 2. Draft Refer → Approve.')
+  await page.getByRole('tab', { name: 'History', exact: true }).click()
   await expect(page.locator('.history')).toHaveCount(2)
   await expect(page.locator('.history').first()).toContainText('3 scanned amounts verified')
   await expect(page.getByRole('button', { name: /Review scanned amounts/ })).toHaveCount(0)
@@ -57,6 +65,8 @@ test('verify a whole scanned slip at once, then correct a misread amount', async
   await fix.getByLabel('Correct amount (₹)').fill('57000')
   await fix.getByLabel('Review reason').fill('The printed net pay reads 57,000 on the scan.')
   await fix.getByRole('button', { name: 'Save and recalculate' }).click()
+  await expect(page.locator('.saved-notice')).toContainText('Saved as version 3.')
+  await page.getByRole('tab', { name: 'History', exact: true }).click()
   await expect(page.locator('.history')).toHaveCount(3)
   await expect(page.locator('.history').first()).toContainText(
     'Scanned net corrected: ₹58,000.00 → ₹57,000.00',

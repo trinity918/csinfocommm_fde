@@ -15,6 +15,7 @@ import {
   plural,
   prettyDate,
   signed,
+  displayLabel,
 } from './api'
 import { TermsFields } from './Upload'
 import CounterOfferCard, { type Preset, settled } from './CounterOffer'
@@ -272,14 +273,14 @@ export function Correct({
             <p>{span.text}</p>
           </div>
           <label>
-            New classification · Currently {current}
+            New classification · Currently {displayLabel(current)}
             <select value={label} onChange={(e) => setLabel(e.target.value)} required>
               <option value="">Select a classification</option>
               {labels
                 .filter((l) => l !== current)
                 .map((l) => (
                   <option value={l} key={l}>
-                    {l === 'emi' ? 'EMI' : l[0].toUpperCase() + l.slice(1)}
+                    {displayLabel(l)}
                   </option>
                 ))}
             </select>
@@ -305,7 +306,7 @@ export function Correct({
                     />
                     <span>
                       {prettyDate(m.date)} · {m.description} · {signed(m.amount)}
-                      <small> · currently {current}</small>
+                      <small> · currently {displayLabel(current)}</small>
                     </span>
                   </label>
                 )

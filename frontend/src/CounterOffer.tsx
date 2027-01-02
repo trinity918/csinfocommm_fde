@@ -1,5 +1,5 @@
 import { FileSearch, Gavel, SlidersHorizontal, TriangleAlert } from 'lucide-react'
-import { type Assessment, type CounterOffer, type CounterOption, money, plural } from './api'
+import { type Assessment, type CounterOffer, type CounterOption, HELP, money, plural } from './api'
 
 export type Preset = { principal: number; months: number; label: string }
 
@@ -76,7 +76,9 @@ export default function CounterOfferCard({
     )
   return (
     <section className="counter-offer" aria-labelledby="counter-title">
-      <h3 id="counter-title">FOIR counter-offer</h3>
+      <h3 id="counter-title" title={HELP.counter}>
+        FOIR counter-offer
+      </h3>
       <p className="tiny">
         The requested terms exceed the {offer.cap_pct}% FOIR cap (POL-002). These terms would meet it. They
         address FOIR only, and whether to offer them is the officer's decision.
