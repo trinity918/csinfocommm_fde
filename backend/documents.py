@@ -238,6 +238,34 @@ def _record(spans, record_id):
     )
 
 
+SLIP_WORDS = re.compile(
+    r"pay month|salary month|वेतन माह|net pay|net salary|take home|शुद्ध वेतन", re.I
+)
+SLIP_MONTH = re.compile(r"(?:pay month|salary month|वेतन माह)\s*[:：]\s*(\d{4}-\d{2})\b", re.I)
+PERIOD = re.compile(r"(?:statement )?period\s*[:：]\s*(.+?)\s+(?:to|-|through)\s+", re.I)
+
+
+def _identify(spans):
+    """Best-effort kind and month of a page that failed to parse, for display
+    only: "this looks like the Oct 2026 statement". Never produces a record."""
+    text = [s["text"] for s in spans]
+    if any(SLIP_WORDS.search(t) for t in text):
+        kind = "slip"
+        months = {m[1] for t in text if (m := SLIP_MONTH.search(t))}
+    elif any(PERIOD.search(t) for t in text):
+        kind = "statement"
+        months = set()
+        for t in text:
+            if m := PERIOD.search(t):
+                try:
+                    months.add(_date(m[1])[:7])
+                except ValueError:
+                    pass
+    else:
+        return {"kind": None, "month": None}
+    return {"kind": kind, "month": months.pop() if len(months) == 1 else None}
+
+
 def extract(content: bytes, doc_id: str, filename: str, *, deadline=None) -> dict:
     """Return linked records and page warnings. A failed page never yields partial rows."""
     if not content.startswith(b"%PDF-"):
@@ -258,12 +286,14 @@ def extract(content: bytes, doc_id: str, filename: str, *, deadline=None) -> dic
             "warnings": [],
         }
         for page in doc:
+            spans = []
             try:
                 if deadline is not None:
                     _remaining(deadline)
                 spans = _spans(page, doc_id, deadline)
                 result["spans"].extend(spans)
                 result["records"].append(_record(spans, f"{doc_id}:p{page.number + 1}"))
+                continue
             except DocumentTimeout:
                 raise
             except ValueError as exc:
@@ -272,4 +302,8 @@ def extract(content: bytes, doc_id: str, filename: str, *, deadline=None) -> dic
                 result["warnings"].append(
                     f"{filename}, page {page.number + 1}: PDF rendering failed."
                 )
+            # Pages that could not be read, with what they appear to be.
+            result.setdefault("unread", []).append(
+                {"page": page.number + 1, **_identify(spans)}
+            )
         return result

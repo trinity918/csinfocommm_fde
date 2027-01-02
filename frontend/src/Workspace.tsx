@@ -39,7 +39,6 @@ import {
   flaggedSources,
   integrityRule,
   isProvisional,
-  openCount,
   openItems,
   pendingScans,
   rowFlags,
@@ -263,7 +262,6 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                 <Checklist items={items} focus={focus} correct={correct} draft={result.decision} />
                 <Why
                   result={result}
-                  open={openCount(result)}
                   load={setSimulate}
                   rule={(rule) => {
                     setTab('Policy')

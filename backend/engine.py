@@ -572,22 +572,77 @@ def _collect(documents, periods, labels, name, since, as_of):
     return evidence
 
 
-def missing_documents(documents, periods):
-    """Each required (kind, month) pair that no supplied document contains.
+def _unread_pages(documents):
+    """Pages that failed to parse, with the kind and month they appear to be.
 
-    Display-only. A present but unusable document is an issue, not missing.
+    Documents stored before extraction recorded this have only the page
+    warning, so the kind falls back to the file's readable records.
+    """
+    pages = []
+    for doc in documents:
+        name = doc.get("filename", "")
+        entries = doc.get("unread")
+        if entries is None:
+            pattern = re.compile(re.escape(name) + r", page (\d+): ")
+            entries = [
+                {"page": int(m[1]), "kind": None, "month": None}
+                for warning in doc.get("warnings", [])
+                if (m := pattern.match(warning))
+            ]
+        kinds = {record.get("kind") for record in doc.get("records", [])}
+        for entry in entries:
+            kind = entry.get("kind") or (next(iter(kinds)) if len(kinds) == 1 else None)
+            pages.append(
+                {"file": name, "page": entry["page"], "kind": kind, "month": entry.get("month")}
+            )
+    return pages
+
+
+def missing_documents(documents, periods):
+    """Required (kind, month) pairs that no supplied document contains.
+
+    Display-only. Returns (missing, unreadable): a pair explained by a page
+    that could not be read is unreadable, not missing, because its read
+    warning is already an open issue. Each failed page explains at most one
+    pair: exact kind and month first, then same kind, then unknown kind.
     """
     present = {
         (record.get("kind"), record.get("month"))
         for doc in documents
         for record in doc.get("records", [])
     }
-    return [
-        {"kind": kind, "month": month}
+    absent = [
+        (kind, month)
         for kind in ("statement", "slip")
         for month in periods
         if (kind, month) not in present
     ]
+    pages = _unread_pages(documents)
+    explained = {}
+    for exact_kind, exact_month in ((True, True), (True, False), (False, False)):
+        for kind, month in absent:
+            if (kind, month) in explained:
+                continue
+            for page in pages:
+                if page in explained.values():
+                    continue
+                if (page["kind"] == kind if exact_kind else page["kind"] is None) and (
+                    page["month"] == month if exact_month else page["month"] is None
+                ):
+                    explained[kind, month] = page
+                    break
+    missing = [
+        {"kind": kind, "month": month}
+        for kind, month in absent
+        if (kind, month) not in explained
+    ]
+    unreadable = [
+        {"kind": kind, "month": month, "file": page["file"], "page": page["page"]}
+        for (kind, month), page in sorted(
+            explained.items(), key=lambda item: absent.index(item[0])
+        )
+    ]
+    return missing, unreadable
 
 
 def _fact(value, unit, formula, sources=()):
@@ -694,7 +749,7 @@ def assess(
     core_uncertain = any(d.isoformat()[:7] in periods for d in ev.unresolved)
     average = sum(period_days) / len(period_days) if full else None
     complete_months = len(ev.slips.keys() & ev.salaries.keys())
-    missing = missing_documents(documents, periods)
+    missing, unreadable = missing_documents(documents, periods)
 
     # A partial bank file cannot establish zero obligations or zero returns.
     # A recurring mandate debit not labelled emi may be a hidden loan EMI.
@@ -929,6 +984,8 @@ def assess(
         # Required documents with no record at all. POL-006 already fails for
         # them; this list only tells the officer what to request.
         "missing_documents": missing,
+        # Required documents that appear to be on pages that could not be read.
+        "unreadable_documents": unreadable,
         "counter_offer": counter_offer(
             income, existing, terms["principal"], rate, months, cap,
             (low, high), rules, ratio_refs,

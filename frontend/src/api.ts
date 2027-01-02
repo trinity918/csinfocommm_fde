@@ -65,6 +65,8 @@ export type Assessment = {
   issues_detail?: IssueDetail[]
   // Required documents that were not supplied (absent on older stored cases).
   missing_documents?: MissingDocument[]
+  // Required documents that appear to be on pages that could not be read.
+  unreadable_documents?: (MissingDocument & { file: string; page: number })[]
 }
 export type MissingDocument = { kind: 'statement' | 'slip'; month: string }
 export type IssueDetail = {

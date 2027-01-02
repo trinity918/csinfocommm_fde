@@ -715,8 +715,10 @@ def create_app(folder=None, router=None, password=None):
                 raise HTTPException(
                     422,
                     f"{count} open item{'' if count == 1 else 's'} (unresolved issues, "
-                    "unconfirmed scans or missing documents) remain. Resolve them, or give "
-                    "an integrity override reason of at least 20 characters to approve.",
+                    "unconfirmed scans or missing documents) "
+                    f"{'remains' if count == 1 else 'remain'}. Resolve "
+                    f"{'it' if count == 1 else 'them'}, or give an integrity override "
+                    "reason of at least 20 characters to approve.",
                 )
         elif decision.final_decision != "approve" or not issues:
             integrity = None

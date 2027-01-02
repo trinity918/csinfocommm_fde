@@ -35,6 +35,18 @@ export function DiscrepancyCard({ d, view }: { d: Discrepancy; view?: () => void
   )
 }
 
+// "1 open item · 3 documents missing": rows to act on, then missing documents.
+export function checklistCount(items: OpenItem[]) {
+  const missing = items.reduce((n, i) => n + (i.kind === 'missing' ? (i.count ?? 1) : 0), 0)
+  const rows = items.filter((i) => i.kind !== 'missing').length
+  return [
+    rows ? plural(rows, 'open item') : '',
+    missing ? plural(missing, 'document') + ' missing' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 type Props = {
   items: OpenItem[]
   focus: (title: string, ids: string[]) => void
@@ -61,7 +73,7 @@ export function Checklist({ items, focus, correct, compact = false, draft }: Pro
     <section className="checklist" aria-labelledby="checklist-title">
       <div className="spread">
         <h3 id="checklist-title">Before you decide</h3>
-        <small>{plural(items.reduce((n, i) => n + (i.count ?? 1), 0), 'open item')}</small>
+        <small>{checklistCount(items)}</small>
       </div>
       <ol>
         {items.map((item) => (

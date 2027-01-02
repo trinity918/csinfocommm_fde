@@ -187,14 +187,18 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                       <td className="open-items">
                         {isCase && item.open_items !== undefined && (
                           <span className="open-count">
-                            <span className={item.open_items ? 'badge provisional' : 'muted'}>
-                              {item.open_items ? plural(item.open_items, 'open item') : 'None open'}
-                            </span>
+                            {/* open_items counts issues plus missing documents. */}
+                            {item.open_items - (item.missing_documents ?? 0) > 0 && (
+                              <span className="badge provisional">
+                                {plural(item.open_items - (item.missing_documents ?? 0), 'open item')}
+                              </span>
+                            )}
                             {!!item.missing_documents && (
                               <small className="missing-docs">
-                                incl. {plural(item.missing_documents, 'missing document')}
+                                {plural(item.missing_documents, 'document')} missing
                               </small>
                             )}
+                            {!item.open_items && <span className="muted">None open</span>}
                           </span>
                         )}
                       </td>

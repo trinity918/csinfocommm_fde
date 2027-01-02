@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 // C-2: a statement-only file must never look clean. The missing salary slips
@@ -19,16 +20,43 @@ test('missing salary slips are listed, counted and never shown as all clear', as
   const missing = checklist.locator('li.missing')
   await expect(missing).toContainText('Salary slips missing for Jul, Aug and Sep 2026.')
   await expect(missing).toContainText('Request them from the applicant')
-  await expect(checklist.locator('.spread small')).toHaveText('3 open items')
+  await expect(checklist.locator('.spread small')).toHaveText('3 documents missing')
 
+  // Unknown rules name the missing input once, with no generic trailing line.
+  const why = page.getByRole('region', { name: 'Why Refer' })
+  await expect(why).toContainText("Monthly net income · can't assess yet, needs the salary slips for Jul, Aug and Sep 2026")
+  await expect(why).not.toContainText('Insufficient verified evidence')
   await page.getByRole('tab', { name: 'Policy', exact: true }).click()
   await expect(page.locator('.finding', { hasText: 'POL-006' })).toContainText(
     'Statements 3 of 3 · salary slips 0 of 3',
   )
 
   await page.getByRole('link', { name: 'Review queue' }).click()
-  const row = page.getByRole('row').filter({ hasText: 'Ira Dev' }).filter({ hasText: 'missing document' }).first()
-  await expect(row.locator('.open-items')).toContainText('3 open items')
-  await expect(row.locator('.open-items')).toContainText('incl. 3 missing documents')
+  const row = page.getByRole('row').filter({ hasText: 'Ira Dev' }).filter({ hasText: 'documents missing' }).first()
+  await expect(row.locator('.open-items .badge')).toHaveCount(0)
+  await expect(row.locator('.open-items')).toContainText('3 documents missing')
   expect(errors).toEqual([])
+})
+
+// QA2-1: pages that could not be read are not "missing, request them"; the
+// read warning stays the open item and says which document it appears to be.
+test('an unreadable statement is flagged as unreadable, not missing', async ({ page }) => {
+  const folder = '../data/holdout/cases/H17/'
+  const terms = JSON.parse(readFileSync(folder + 'terms.json', 'utf8'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New application' }).click()
+  await page.getByLabel('Applicant name').fill(terms.name)
+  await page.getByLabel('Application date').fill(terms.application_date)
+  await page.getByLabel('Principal (₹)').fill(String(terms.principal))
+  await page.getByLabel('Rate (% p.a.)').fill(String(terms.annual_rate))
+  await page.getByLabel('Tenor (months)').fill(String(terms.months))
+  await page.locator('input[type=file]').setInputFiles([folder + 'statement.pdf', folder + 'salary.pdf'])
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Analyse case' }).click()
+  await expect(page.locator('.verdict .decision')).toHaveText('Refer', { timeout: 135_000 })
+  const checklist = page.locator('.checklist')
+  await expect(checklist.locator('li.missing')).toHaveCount(0)
+  await expect(checklist).toContainText('This page appears to be the bank statement for Oct 2026 and could not be read.')
+  // One row per failed page; no extra missing-document rows on top.
+  await expect(checklist.locator('li', { has: page.locator('.kind', { hasText: 'Unreadable' }) })).toHaveCount(3)
 })

@@ -1,6 +1,7 @@
 import { SlidersHorizontal } from 'lucide-react'
-import { type Assessment, type Rule, money, plural, readable } from './api'
+import { type Assessment, type IssueDetail, type Rule, money, plural, readable } from './api'
 import type { Preset } from './CounterOffer'
+import { monthList } from './review'
 
 const INTEGRITY = 'POL-008'
 
@@ -16,21 +17,71 @@ export function tally(rules: Rule[]) {
   }
 }
 
-function effect(rule: Rule) {
-  if (rule.id === INTEGRITY) return 'resolve the open items to clear it'
-  if (rule.status === 'unknown') return rule.effect + ' rule · cannot be assessed yet'
-  return rule.effect + ' rule'
+// Documents each rule reads, per the policy (docs/policy.md).
+const READS: Record<string, ('statement' | 'slip')[]> = {
+  'POL-001': ['slip'],
+  'POL-002': ['slip', 'statement'],
+  'POL-003': ['statement'],
+  'POL-004': ['statement'],
+  'POL-005': ['slip', 'statement'],
+  'POL-007': ['statement'],
+}
+const NAMES = {
+  statement: ['bank statement', 'bank statements'],
+  slip: ['salary slip', 'salary slips'],
+} as const
+
+// "needs the salary slips for Jul, Aug and Sep 2026", naming the input that
+// is missing or unreadable, or the open items that dispute it.
+function needs(rule: Rule, result: Assessment) {
+  const kinds = READS[rule.id] ?? []
+  const parts = kinds.flatMap((kind) => {
+    const missing = (result.missing_documents ?? []).filter((m) => m.kind === kind).map((m) => m.month)
+    const unread = (result.unreadable_documents ?? []).filter((m) => m.kind === kind).map((m) => m.month)
+    return [
+      ...(missing.length
+        ? ['the ' + NAMES[kind][missing.length === 1 ? 0 : 1] + ' for ' + monthList(missing)]
+        : []),
+      ...(unread.length
+        ? ['a readable ' + NAMES[kind][unread.length === 1 ? 0 : 1] + ' for ' + monthList(unread)]
+        : []),
+    ]
+  })
+  if (parts.length) return 'needs ' + parts.join(' and ')
+  const disputed = rule.reason.match(/^Would fail at (.+), but an open issue disputes/)
+  if (disputed) return 'would fail at ' + disputed[1] + ' once the open items are resolved'
+  if (result.issues.length) return 'needs the open items resolved first'
+  return readable(rule.reason).replace(/\.$/, '').toLowerCase()
+}
+
+const PHRASES: Record<IssueDetail['kind'], [string, string]> = {
+  scan: ['scanned amount to verify', 'scanned amounts to verify'],
+  balance: ['balance that does not reconcile', 'balances that do not reconcile'],
+  classification: ['label to review', 'labels to review'],
+  name: ['name mismatch', 'name mismatches'],
+  coverage: ['coverage gap', 'coverage gaps'],
+  period: ['period or date problem', 'period or date problems'],
+  arithmetic: ['slip total that does not add up', 'slip totals that do not add up'],
+  injection: ['instruction-like text to check', 'instruction-like texts to check'],
+  other: ['document check', 'document checks'],
+}
+
+// "3 scanned amounts to verify, 1 label to review", from the engine's details.
+export function integrityPhrase(result: Assessment) {
+  const details = result.issues_detail
+  if (!details || details.length !== result.issues.length) return plural(result.issues.length, 'unresolved issue')
+  const counts = new Map<IssueDetail['kind'], number>()
+  for (const d of details) counts.set(d.kind, (counts.get(d.kind) ?? 0) + 1)
+  return [...counts].map(([kind, n]) => n + ' ' + PHRASES[kind][n === 1 ? 0 : 1]).join(', ')
 }
 
 // Overview summary of exactly which rules make the draft what it is.
 export default function Why({
   result,
-  open,
   rule: show,
   load,
 }: {
   result: Assessment
-  open: number
   rule: (rule: Rule) => void
   load: (preset: Preset) => void
 }) {
@@ -61,12 +112,20 @@ export default function Why({
             <button className="link" onClick={() => show(rule)}>
               <strong>{rule.title}</strong>
             </button>{' '}
-            <span className="why-observed">
-              {rule.status === 'unknown' ? "can't assess yet" : readable(rule.observed)}
-            </span>{' '}
-            · {rule.id === INTEGRITY ? plural(open, 'open item') + ' · ' : 'limit ' + rule.threshold + ' · '}
-            <em>{effect(rule)}</em> <small>({rule.id})</small>
-            {rule.status === 'unknown' && <span className="why-reason">{readable(rule.reason)}</span>}
+            {rule.id === INTEGRITY ? (
+              <>
+                · <span className="why-observed">{integrityPhrase(result)}</span> · <em>resolve them to clear it</em>{' '}
+              </>
+            ) : (
+              <>
+                ·{' '}
+                <span className="why-observed">
+                  {rule.status === 'unknown' ? "can't assess yet, " + needs(rule, result) : readable(rule.observed)}
+                </span>{' '}
+                · limit {rule.threshold} · <em>{rule.effect} rule</em>{' '}
+              </>
+            )}
+            <small>({rule.id})</small>
           </li>
         ))}
       </ul>

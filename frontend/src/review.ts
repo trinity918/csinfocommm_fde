@@ -248,6 +248,17 @@ export function openItems(item: Case, version: Version, pending: Set<string>): O
     count: m.count,
   }))
   items.push(...(details ? detailItems(details, pending) : legacyItems(item, version, pending)))
+  // A page read warning says which required document it appears to be.
+  for (const entry of version.result.unreadable_documents ?? []) {
+    const prefix = entry.file + ', page ' + entry.page + ': '
+    const warning = items.find((i) => i.text.startsWith(prefix))
+    if (!warning) continue
+    const name = entry.kind === 'slip' ? 'salary slip' : 'bank statement'
+    warning.tag = 'Unreadable'
+    warning.detail =
+      'This page appears to be the ' + name + ' for ' + monthList([entry.month]) +
+      ' and could not be read. Check the upload, or request a clearer copy from the applicant.'
+  }
   // Scans that no engine message mentions still need an officer check.
   const covered = new Set(items.flatMap((i) => (i.kind === 'scan' ? i.sources : [])))
   for (const source of pending)
