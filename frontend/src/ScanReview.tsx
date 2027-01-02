@@ -110,7 +110,12 @@ export function ReviewForm({
             reason: text,
           }
     try {
-      saved(await post<Case>('/cases/' + item.id + '/corrections', body))
+      saved(
+        await post<Case>('/cases/' + item.id + '/corrections', {
+          ...body,
+          ...(supersede ? { supersede_acknowledged: true } : {}),
+        }),
+      )
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)

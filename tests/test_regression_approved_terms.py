@@ -266,7 +266,13 @@ def test_a_superseded_deviation_stays_visible_in_the_queue(client):
     )
     corrected = client.post(
         f"/api/cases/{case['id']}/corrections",
-        json={"version": 1, "row_id": row, "label": "transfer", "reason": "Own account"},
+        json={
+            "version": 1,
+            "row_id": row,
+            "label": "transfer",
+            "reason": "Own account",
+            "supersede_acknowledged": True,
+        },
     )
     assert corrected.status_code == 200
     [item] = client.get("/api/cases").json()

@@ -5,6 +5,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections import deque
@@ -130,6 +131,8 @@ class Edit(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
     value: float | None = Field(default=None, allow_inf_nan=False, ge=-1e12, le=1e12)
     field: Literal["amount", "balance"] | None = None
+    # Required when the correction supersedes a recorded policy-deviation approval.
+    supersede_acknowledged: bool = False
 
     @model_validator(mode="after")
     def one_target(self):
@@ -827,6 +830,18 @@ def create_app(folder=None, router=None, password=None):
     @app.post("/api/cases/{cid}/corrections")
     def correct(cid: str, edit: Edit):
         case = load_case(cid)
+        current = case["versions"][-1]["number"]
+        with db.connect() as conn:
+            deviation = any(
+                r["revision"] == current and r.get("deviation")
+                for r in decision_rows(conn, cid)
+            )
+        if deviation and edit.version == current and not edit.supersede_acknowledged:
+            raise HTTPException(
+                422,
+                "This correction supersedes a recorded policy-deviation approval. "
+                "Confirm that you understand the case will need a new decision.",
+            )
         apply_edit(case, edit)
         with db.begin() as conn:
             changed = conn.execute(
@@ -856,6 +871,10 @@ def create_app(folder=None, router=None, password=None):
                     409,
                     "A decision is already recorded for this revision. It cannot be changed.",
                 )
+        if re.search(r"\[describe [^\]]*\]", decision.rationale, re.I):
+            raise HTTPException(
+                422, "Replace the bracketed text in the rationale with what you found."
+            )
         result = latest["result"]
         draft = result["decision"].casefold()
         sanctioned = dict(

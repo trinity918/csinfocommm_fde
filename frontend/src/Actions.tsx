@@ -251,7 +251,11 @@ export function Correct({
       : { row_id: span.id, label, reason: reason.trim() }
     try {
       saved(
-        await post<Case>('/cases/' + item.id + '/corrections', { version: version.number, ...correction }),
+        await post<Case>('/cases/' + item.id + '/corrections', {
+          version: version.number,
+          ...correction,
+          ...(supersede ? { supersede_acknowledged: true } : {}),
+        }),
       )
     } catch (e) {
       setError((e as Error).message)
