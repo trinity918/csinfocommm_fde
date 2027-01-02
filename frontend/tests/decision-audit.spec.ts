@@ -112,6 +112,6 @@ test('a stale tab cannot record a decision after another tab decided or correcte
   await second.reload()
   const reloaded = await draftTab(second)
   await expect(reloaded.getByRole('heading', { name: 'Officer decision recorded' })).toBeVisible()
-  await expect(reloaded.locator('.decision-record')).toContainText('revision 2')
+  await expect(reloaded.locator('.decision-record')).toContainText('version 2')
   await context.close()
 })

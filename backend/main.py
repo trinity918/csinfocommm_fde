@@ -112,7 +112,8 @@ class Edit(BaseModel):
     label "verified": confirm one scanned amount (row_id) or several (row_ids).
     label "corrected": replace one scanned amount with `value`; `field` picks
     "amount" or "balance" on a transaction line.
-    Any transaction label: reclassify one transaction (row_id).
+    Any transaction label: reclassify one transaction (row_id) or several with
+    the same direction of payment (row_ids), under one reason.
     """
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     version: int = Field(ge=1)
@@ -128,8 +129,8 @@ class Edit(BaseModel):
         if (self.row_id is None) == (self.row_ids is None):
             raise ValueError("Give row_id or row_ids, not both.")
         if self.row_ids is not None:
-            if self.label != "verified":
-                raise ValueError("Several sources can only be verified together.")
+            if self.label == "corrected":
+                raise ValueError("Correct one scanned amount at a time.")
             if len(set(self.row_ids)) != len(self.row_ids) or any(
                 not 1 <= len(r) <= 120 for r in self.row_ids
             ):
@@ -185,7 +186,14 @@ def validation_message(errors) -> str:
     """Field-named sentences instead of pydantic's error list."""
     messages = []
     for error in errors:
-        loc = [str(part) for part in error.get("loc", ()) if part != "body"]
+        if error.get("type") == "json_invalid":
+            messages.append("The request body is not valid JSON.")
+            continue
+        # Field names only: drop "body" and list positions such as row_ids[3].
+        loc = [
+            str(part) for part in error.get("loc", ())
+            if part != "body" and not isinstance(part, int)
+        ]
         if loc and loc[-1] in FIELD_RULES:
             text = FIELD_RULES[loc[-1]]
         elif loc:
@@ -297,14 +305,30 @@ def apply_edit(case, edit):
         if key not in doc["verified"]:
             doc["verified"].append(key)
     else:
-        if edit.label not in LABELS or key not in labels or labels[key] == edit.label:
+        amounts = {
+            row["id"]: row["amount"]
+            for d in docs
+            for record in d["records"]
+            for row in record.get("rows", [])
+        }
+        if edit.label not in LABELS or any(
+            target not in labels or target not in amounts or labels[target] == edit.label
+            for target in edit.targets
+        ):
             raise HTTPException(
-                422, "Select a transaction and a different valid classification."
+                422,
+                "Select transactions that do not already have this classification, "
+                "and a valid classification.",
             )
-        labels[key] = edit.label
-        reviewed = doc.setdefault("reviewed", [])
-        if key not in reviewed:
-            reviewed.append(key)
+        if len({amounts[target] > 0 for target in edit.targets}) > 1:
+            raise HTTPException(
+                422, "Relabel credits and debits separately: they take different classifications."
+            )
+        for target in edit.targets:
+            labels[target] = edit.label
+            reviewed = owner(target).setdefault("reviewed", [])
+            if target not in reviewed:
+                reviewed.append(target)
     result = assess(docs, labels, case["terms"], prior["result"]["policy_version"])
     case["versions"].append(
         dict(

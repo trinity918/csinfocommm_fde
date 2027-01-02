@@ -35,7 +35,7 @@ test('officer decides, a correction supersedes it, and an override needs a ratio
   await expect(panel.getByRole('heading', { name: 'Officer decision recorded' })).toBeVisible()
   await expect(panel.locator('.decision-record')).toContainText('Officer: Approve')
   await expect(panel.locator('.decision-record')).toContainText('Asha Officer')
-  await expect(panel.locator('.decision-record')).toContainText('revision 1')
+  await expect(panel.locator('.decision-record')).toContainText('version 1')
   await expect(panel.locator('.decision-record')).not.toContainText('Overrides draft')
   await expect(panel.getByRole('button', { name: 'Record decision' })).toHaveCount(0)
 
@@ -86,7 +86,7 @@ test('officer decides, a correction supersedes it, and an override needs a ratio
   await expect(panel.getByRole('heading', { name: 'Officer decision recorded' })).toBeVisible()
   await expect(panel.locator('.decision-record')).toContainText('Officer: Reject')
   await expect(panel.locator('.decision-record')).toContainText('Overrides draft Refer')
-  await expect(panel.locator('.decision-record')).toContainText('revision 2')
+  await expect(panel.locator('.decision-record')).toContainText('version 2')
 
   await page.goto('/')
   const row = queueRow(page, 'Ira Dev').first()

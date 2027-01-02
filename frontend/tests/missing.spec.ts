@@ -56,7 +56,14 @@ test('an unreadable statement is flagged as unreadable, not missing', async ({ p
   await expect(page.locator('.verdict .decision')).toHaveText('Refer', { timeout: 135_000 })
   const checklist = page.locator('.checklist')
   await expect(checklist.locator('li.missing')).toHaveCount(0)
-  await expect(checklist).toContainText('This page appears to be the bank statement for Oct 2026 and could not be read.')
-  // One row per failed page; no extra missing-document rows on top.
-  await expect(checklist.locator('li', { has: page.locator('.kind', { hasText: 'Unreadable' }) })).toHaveCount(3)
+  // UX2-9: one row per unreadable file, in plain words, raw reason as a tooltip.
+  const row = checklist.locator('li', { has: page.locator('.kind', { hasText: 'Unreadable' }) })
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText(
+    'statement.pdf pages 1–3 (Oct–Dec 2026) could not be read: the statement layout is not supported.',
+  )
+  await expect(row).toContainText('Request a statement in a standard format, or check the upload.')
+  await expect(row.locator('p[title]')).toHaveAttribute('title', 'Unsupported transaction columns.')
+  // The header still counts the three page issues, as the queue does.
+  await expect(checklist.locator('.spread small')).toHaveText('4 open items')
 })

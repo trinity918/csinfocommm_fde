@@ -115,7 +115,7 @@
 }
 .checklist .kind {
   flex: none;
-  width: 58px;
+  width: 96px;
   font-size: 11px;
   font-weight: 650;
   text-transform: uppercase;
@@ -944,4 +944,37 @@ dialog .counter-offer {
 .verify-form small {
   display: block;
   margin-top: -4px;
+}
+@media (max-width: 620px) {
+  .checklist li {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .checklist .kind {
+    width: auto;
+  }
+}
+dialog .matches {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0;
+}
+dialog .matches legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+dialog .match {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+dialog .match input {
+  margin-top: 3px;
+}
+dialog .match small {
+  color: var(--muted);
 }

@@ -60,7 +60,8 @@ function changeSummary(item: Case, revision: number, c: Correction, before: Reco
       ? 'Scanned ' + entry.field + ' corrected: ' + money(entry.original) + ' → ' + money(entry.value)
       : 'Scanned amount corrected'
   }
-  return (before[ids[0]] ?? 'uncertain') + ' → ' + c.label
+  const change = (before[ids[0]] ?? 'uncertain') + ' → ' + c.label
+  return ids.length > 1 ? plural(ids.length, 'transaction') + ': ' + change : change
 }
 
 const statusLabel = { pass: 'Pass', fail: 'Fail', unknown: 'Needs evidence' } as const
@@ -199,7 +200,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
           <div>
             <h1>{item.name}</h1>
             <p>
-              <strong>{money(terms.principal)}</strong> · {terms.annual_rate}% p.a. · {terms.months} months ·
+              Requested <strong>{money(terms.principal)}</strong> · {terms.annual_rate}% p.a. · {terms.months} months ·
               Applied {prettyDate(terms.application_date)}
             </p>
           </div>

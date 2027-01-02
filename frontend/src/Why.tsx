@@ -118,7 +118,8 @@ export default function Why({
             </button>{' '}
             {rule.id === INTEGRITY ? (
               <>
-                · <span className="why-observed">{integrityPhrase(result)}</span> · <em>resolve them to clear it</em>{' '}
+                · <span className="why-observed">{integrityPhrase(result)}</span> ·{' '}
+                <em>resolve {result.issues.length === 1 ? 'it' : 'them'} to clear it</em>{' '}
               </>
             ) : (
               <>

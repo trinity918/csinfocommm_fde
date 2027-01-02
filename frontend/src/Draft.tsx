@@ -37,6 +37,7 @@ function sourceRefs(item: Case, spans: Map<string, Span>, ids: string[]) {
     .join(' · ')
 }
 
+export const LEGACY_TERMS = 'not recorded (decision predates approved terms)'
 const OFFICER_LINE = /^A credit officer must review the evidence and make the final decision\.$/
 
 // The recorded decision as plain lines, shared by the text export and print.
@@ -60,6 +61,7 @@ export function signoffRows(d: Officer): [string, string][] {
           : '') +
         (d.approved_decision ? ' · policy draft at these terms ' + title(d.approved_decision) : ''),
     ])
+  else if (d.final_decision === 'approve') rows.push(['Approved terms', LEGACY_TERMS])
   if (d.final_decision === 'approve' && d.deviation != null) {
     const rules = d.deviation_rules ?? []
     rows.push([

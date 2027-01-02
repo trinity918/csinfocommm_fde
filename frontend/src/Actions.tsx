@@ -12,6 +12,9 @@ import {
   fieldName,
   valueOf,
   readable,
+  money,
+  plural,
+  prettyDate,
 } from './api'
 import { TermsFields } from './Upload'
 import CounterOfferCard, { type Preset, settled } from './CounterOffer'
@@ -193,6 +196,25 @@ export function Simulate({
 }
 
 export type Edit = { span: Span; row: Row }
+
+// The engine's payee key: letters only, with -, /, _ and | as word breaks.
+export const counterparty = (text: string) =>
+  text
+    .replace(/[-/_|]+/g, ' ')
+    .toUpperCase()
+    .replace(/[^A-Z]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .join(' ')
+
+// Other rows with the same payee, direction and exact amount: the same
+// recurring payment in other months.
+export function matchingRows(item: Case, row: Row) {
+  const key = counterparty(row.description)
+  return item.documents
+    .flatMap((d) => d.records.flatMap((r) => r.rows ?? []))
+    .filter((r) => r.id !== row.id && key !== '' && counterparty(r.description) === key && r.amount === row.amount)
+}
 export function Correct({
   item,
   edit,
@@ -211,13 +233,19 @@ export function Correct({
   const [busy, setBusy] = useState(false)
   const [label, setLabel] = useState('')
   const [reason, setReason] = useState('')
+  const matches = matchingRows(item, row)
+  const [others, setOthers] = useState<Set<string>>(() => new Set(matches.map((m) => m.id)))
+  // Rows that already carry the chosen label are left as they are.
+  const extra = matches.filter((m) => others.has(m.id) && (version.labels[m.id] ?? 'uncertain') !== label)
   const file = item.documents.find((d) => d.doc_id === span.doc_id)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!reason.trim() || !label || busy) return
     setBusy(true)
     setError('')
-    const correction: Correction = { row_id: span.id, label, reason: reason.trim() }
+    const correction: Correction = extra.length
+      ? { row_ids: [span.id, ...extra.map((m) => m.id)], label, reason: reason.trim() }
+      : { row_id: span.id, label, reason: reason.trim() }
     try {
       saved(
         await post<Case>('/cases/' + item.id + '/corrections', { version: version.number, ...correction }),
@@ -256,6 +284,39 @@ export function Correct({
                 ))}
             </select>
           </label>
+          {!!matches.length && (
+            <fieldset className="matches">
+              <legend>
+                Apply to all {matches.length + 1} matching rows (same payee and amount)
+              </legend>
+              {matches.map((m) => {
+                const current = version.labels[m.id] ?? 'uncertain'
+                return (
+                  <label key={m.id} className="match">
+                    <input
+                      type="checkbox"
+                      checked={others.has(m.id)}
+                      onChange={(e) => {
+                        const next = new Set(others)
+                        if (e.target.checked) next.add(m.id)
+                        else next.delete(m.id)
+                        setOthers(next)
+                      }}
+                    />
+                    <span>
+                      {prettyDate(m.date)} · {m.description} · {money(m.amount)}
+                      <small> · currently {current}</small>
+                    </span>
+                  </label>
+                )
+              })}
+              <small className="tiny">
+                {extra.length
+                  ? 'One reason and one new version for ' + plural(extra.length + 1, 'transaction') + '.'
+                  : 'Only this transaction will change.'}
+              </small>
+            </fieldset>
+          )}
           <label>
             Review reason
             <textarea

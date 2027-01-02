@@ -369,6 +369,12 @@ tbody tr:hover {
   letter-spacing: 0;
   color: var(--muted);
 }
+td.date {
+  white-space: nowrap;
+}
+.officer-cell {
+  white-space: normal;
+}
 .open-items {
   white-space: nowrap;
   font-size: 12px;

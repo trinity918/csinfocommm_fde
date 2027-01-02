@@ -22,8 +22,10 @@ export type OpenItem = {
   discrepancy?: Discrepancy
   // Extra guidance shown under the item text.
   detail?: string
-  // Documents this item stands for (missing items group several months).
+  // Documents or issues this item stands for (grouped rows).
   count?: number
+  // Raw engine wording behind a rephrased item, shown as a tooltip.
+  title?: string
 }
 const TAGS: Record<IssueDetail['kind'], string> = {
   injection: 'Text',
@@ -235,6 +237,35 @@ export function missingSummaries(result: Assessment) {
 export const openCount = (result: Assessment) =>
   result.issues.length + (result.missing_documents?.length ?? 0)
 
+type Unreadable = NonNullable<Assessment['unreadable_documents']>[number]
+
+// "pages 1–3" or "pages 1 and 4".
+function pageList(pages: number[]) {
+  const sorted = [...pages].sort((a, b) => a - b)
+  if (sorted.length === 1) return 'page ' + sorted[0]
+  const run = sorted.every((p, i) => i === 0 || p === sorted[i - 1] + 1)
+  return 'pages ' + (run ? sorted[0] + '–' + sorted.at(-1) : sorted.slice(0, -1).join(', ') + ' and ' + sorted.at(-1))
+}
+
+// "Oct–Dec 2026" for consecutive months in one year, otherwise a list.
+function monthRange(months: string[]) {
+  const sorted = [...new Set(months)].sort()
+  const index = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7))
+  const run = sorted.every((m, i) => i === 0 || index(m) === index(sorted[i - 1]) + 1)
+  if (sorted.length > 2 && run && sorted[0].slice(0, 4) === sorted.at(-1)!.slice(0, 4))
+    return prettyMonth(sorted[0]).slice(0, 3) + '–' + prettyMonth(sorted.at(-1)!)
+  return monthList(sorted)
+}
+
+// The parser's reason in an officer's words.
+function friendlyReason(reason: string, kind: 'statement' | 'slip') {
+  if (/Unsupported transaction columns/i.test(reason)) return 'the statement layout is not supported'
+  const field = reason.match(/Missing or ambiguous (\w+) field/i)
+  if (field) return 'the ' + field[1] + ' field could not be found on the ' + (kind === 'slip' ? 'slip' : 'statement')
+  if (/OCR|scan/i.test(reason)) return 'the scan could not be read'
+  return reason.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase())
+}
+
 // Map each engine issue to the evidence it concerns so the officer can act on it.
 export function openItems(item: Case, version: Version, pending: Set<string>): OpenItem[] {
   const details = issueDetails(version)
@@ -248,16 +279,39 @@ export function openItems(item: Case, version: Version, pending: Set<string>): O
     count: m.count,
   }))
   items.push(...(details ? detailItems(details, pending) : legacyItems(item, version, pending)))
-  // A page read warning says which required document it appears to be.
+  // Page read warnings that match required documents become one row per file.
+  const byFile = new Map<string, { entries: Unreadable[]; warnings: OpenItem[] }>()
   for (const entry of version.result.unreadable_documents ?? []) {
     const prefix = entry.file + ', page ' + entry.page + ': '
     const warning = items.find((i) => i.text.startsWith(prefix))
     if (!warning) continue
-    const name = entry.kind === 'slip' ? 'salary slip' : 'bank statement'
-    warning.tag = 'Unreadable'
-    warning.detail =
-      'This page appears to be the ' + name + ' for ' + monthList([entry.month]) +
-      ' and could not be read. Check the upload, or request a clearer copy from the applicant.'
+    const group = byFile.get(entry.file) ?? { entries: [], warnings: [] }
+    group.entries.push(entry)
+    group.warnings.push(warning)
+    byFile.set(entry.file, group)
+  }
+  for (const [file, { entries, warnings }] of byFile) {
+    const kind = entries[0].kind
+    const reasons = warnings.map((w) => w.text.replace(/^.+?, page \d+: /, ''))
+    const merged: OpenItem = {
+      key: 'unreadable:' + file,
+      text:
+        file + ' ' + pageList(entries.map((e) => e.page)) + ' (' + monthRange(entries.map((e) => e.month)) +
+        ') could not be read: ' + friendlyReason(reasons[0], kind) + '.',
+      detail:
+        kind === 'slip'
+          ? 'Request a clearer salary slip, or check the upload.'
+          : 'Request a statement in a standard format, or check the upload.',
+      kind: 'other',
+      tag: 'Unreadable',
+      sources: [],
+      count: warnings.length,
+      title: [...new Set(reasons)].join(' '),
+    }
+    const at = items.indexOf(warnings[0])
+    const rest = items.filter((i) => !warnings.includes(i))
+    rest.splice(Math.min(at, rest.length), 0, merged)
+    items.splice(0, items.length, ...rest)
   }
   // Scans that no engine message mentions still need an officer check.
   const covered = new Set(items.flatMap((i) => (i.kind === 'scan' ? i.sources : [])))

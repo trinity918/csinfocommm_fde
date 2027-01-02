@@ -80,10 +80,10 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
         )}
         {record.deviation && <span className="badge deviation-badge">Deviation</span>}
         {record.integrity_override_reason && <span className="badge alert-badge">Integrity override</span>}
-        {superseded && <span className="badge muted-badge">Superseded by a later revision</span>}
+        {superseded && <span className="badge muted-badge">Superseded by a later version</span>}
       </div>
       <p className="record-meta">
-        {record.officer} · {prettyTime(record.recorded_at)} · revision {record.revision} ·{' '}
+        {record.officer} · {prettyTime(record.recorded_at)} · version {record.revision} ·{' '}
         {plural(record.open_issues ?? 0, 'open item')} at the time
       </p>
       {record.approved_principal != null && record.approved_months != null && record.approved_rate != null && (
@@ -98,6 +98,11 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
           {record.approved_foir != null &&
             ' · FOIR ' + (record.approved_foir_display ?? record.approved_foir.toFixed(2) + '%')}
           {record.approved_decision && ' · policy draft at these terms ' + title(record.approved_decision)}
+        </p>
+      )}
+      {record.final_decision === 'approve' && record.approved_principal == null && (
+        <p>
+          <strong>Approved terms.</strong> Not recorded (decision predates approved terms).
         </p>
       )}
       {record.deviation && (
@@ -157,7 +162,7 @@ export default function DecisionPanel({
           <Gavel size={16} /> Officer decision recorded
         </h3>
         <DecisionRecord record={current} />
-        <p className="tiny">Decisions are final for a revision. A later correction creates a new revision to decide.</p>
+        <p className="tiny">Decisions are final for a version. A later correction creates a new version to decide.</p>
       </section>
     )
 
@@ -223,12 +228,12 @@ export default function DecisionPanel({
       </h3>
       <p className="tiny">
         The recommendation above is the system draft. You make the final decision, and it is recorded against
-        revision {version.number}.
+        version {version.number}.
       </p>
       {item.decision_status === 'superseded' && previous && (
         <div className="superseded-note" role="note">
           <strong>Superseded — decide again.</strong> The assessment changed after the decision recorded on
-          revision {previous.revision}, so that decision no longer applies. Review revision {version.number} and
+          version {previous.revision}, so that decision no longer applies. Review version {version.number} and
           record a new decision. The earlier one stays in History.
         </div>
       )}
@@ -329,7 +334,7 @@ export default function DecisionPanel({
             {busy ? 'Recording…' : pending && !sanctioned.error ? 'Checking terms…' : 'Record decision'}
           </button>
           <small>
-            Final for this revision and cannot be edited. The name is recorded as typed under the shared reviewer
+            Final for this version and cannot be edited. The name is recorded as typed under the shared reviewer
             login; it is not verified. Deviations are not independently approved in this version.
           </small>
         </div>
