@@ -214,3 +214,61 @@ def test_decisions_stored_before_terms_existed_still_load(tmp_path, answers):
             "SELECT approved_principal, deviation FROM decisions WHERE case_id='old'"
         ).one()
     assert old == (None, None)
+
+
+def test_approved_rules_are_stored_for_the_note(client):
+    """N-1: the note can show every rule at the approved terms."""
+    case = upload(client, "C01")
+    record = decide(
+        client, case, final_decision="approve", rationale=RATIONALE,
+        approved_principal=case["terms"]["principal"], approved_months=case["terms"]["months"] + 0,
+    ).json()["decisions"][0]
+    assert [r["id"] for r in record["approved_rules"]] == [f"POL-{n:03}" for n in range(1, 10)]
+    assert all(r["status"] == "pass" for r in record["approved_rules"])
+
+
+def test_a_larger_principal_needs_confirmation_and_is_flagged(client):
+    """N-2: sanctioning more money than requested is confirmed and recorded."""
+    case = upload(client, "C01")
+    body = dict(
+        final_decision="approve", rationale=RATIONALE,
+        approved_principal=case["terms"]["principal"] + 10000,
+        approved_months=case["terms"]["months"],
+    )
+    blocked = decide(client, case, **body)
+    assert blocked.status_code == 422
+    assert "larger than the applicant requested" in blocked.json()["detail"]
+    record = decide(client, case, **body, exceeds_acknowledged=True).json()["decisions"][0]
+    assert record["principal_above_request"] is True and record["tenure_above_request"] is False
+    assert client.get("/api/cases").json()[0]["principal_above_request"] is True
+
+
+def test_a_longer_tenure_is_noted_without_confirmation(client):
+    case = upload(client, "C02")
+    offer = case["versions"][0]["result"]["counter_offer"]["min_months"]
+    response = decide(
+        client, case, final_decision="approve", rationale="Longer tenure",
+        approved_principal=offer["principal"], approved_months=offer["months"],
+    )
+    assert response.status_code == 201, response.text
+    record = response.json()["decisions"][0]
+    assert record["tenure_above_request"] is True and record["principal_above_request"] is False
+    assert client.get("/api/cases").json()[0]["principal_above_request"] is False
+
+
+def test_a_superseded_deviation_stays_visible_in_the_queue(client):
+    """N-3: a later correction does not erase the deviation from the queue."""
+    case = upload(client, "C02")
+    decide(client, case, final_decision="approve", rationale=RATIONALE, deviation_acknowledged=True)
+    row = next(
+        r["id"] for d in case["documents"] for rec in d["records"] for r in rec.get("rows", [])
+        if case["versions"][0]["labels"][r["id"]] == "other"
+    )
+    corrected = client.post(
+        f"/api/cases/{case['id']}/corrections",
+        json={"version": 1, "row_id": row, "label": "transfer", "reason": "Own account"},
+    )
+    assert corrected.status_code == 200
+    [item] = client.get("/api/cases").json()
+    assert item["decision_status"] == "superseded"
+    assert item["deviation"] is False and item["deviation_history"] is True

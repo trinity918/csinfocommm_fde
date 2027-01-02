@@ -79,6 +79,51 @@
   border-radius: 8px;
   background: var(--warm);
 }
+.supersede-notice {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warm);
+  color: var(--amber);
+  font-size: 13px;
+}
+.supersede-notice p {
+  margin: 0;
+}
+.supersede-notice.deviation {
+  background: #fcece8;
+  color: var(--alert);
+}
+.supersede-notice .consent {
+  color: #1b2a28;
+  font-weight: 600;
+}
+.decision-panel p.sanction-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sanction-check .near-limit {
+  margin-left: 6px;
+}
+.approved-block {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--alert);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.approved-block h3,
+.draft .note-heading {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.approved-block ul {
+  margin: 0;
+  padding-left: 18px;
+}
 .integrity.inconsistent {
   background: #fcece8;
 }

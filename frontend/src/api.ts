@@ -142,6 +142,10 @@ export type Officer = {
   deviation?: boolean | null
   deviation_rules?: string[] | null
   deviation_acknowledged?: boolean | null
+  // Every rule at the approved terms (absent on older decisions).
+  approved_rules?: Pick<Rule, 'id' | 'title' | 'effect' | 'status' | 'observed' | 'threshold'>[] | null
+  principal_above_request?: boolean | null
+  tenure_above_request?: boolean | null
 }
 // Loan terms an officer can sanction: requested, a counter-offer or their own.
 export type LoanTerms = { principal: number; annual_rate: number; months: number }
@@ -153,6 +157,10 @@ export type DecisionState = {
   decided_revision?: number | null
   // The current decision approves although a Reject rule fails at its terms.
   deviation?: boolean
+  // Any decision on the case, current or superseded, was a deviation.
+  deviation_history?: boolean
+  // The current decision sanctions a larger principal than requested.
+  principal_above_request?: boolean
   approved_principal?: number | null
   approved_rate?: number | null
   approved_months?: number | null

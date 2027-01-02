@@ -20,6 +20,7 @@ import {
 import { TermsFields } from './Upload'
 import CounterOfferCard, { type Preset, settled } from './CounterOffer'
 import { Alert, Decision, Modal } from './shared'
+import { SupersedeNotice, supersedeReady } from './DecisionPanel'
 
 export function Difference({
   before,
@@ -234,6 +235,7 @@ export function Correct({
   const [busy, setBusy] = useState(false)
   const [label, setLabel] = useState('')
   const [reason, setReason] = useState('')
+  const [supersede, setSupersede] = useState(false)
   const matches = matchingRows(item, row)
   const [others, setOthers] = useState<Set<string>>(() => new Set(matches.map((m) => m.id)))
   // Rows that already carry the chosen label are left as they are.
@@ -241,7 +243,7 @@ export function Correct({
   const file = item.documents.find((d) => d.doc_id === span.doc_id)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!reason.trim() || !label || busy) return
+    if (!reason.trim() || !label || busy || !supersedeReady(item, supersede)) return
     setBusy(true)
     setError('')
     const correction: Correction = extra.length
@@ -330,6 +332,7 @@ export function Correct({
               placeholder="Describe the supporting evidence"
             />
           </label>
+          <SupersedeNotice item={item} confirmed={supersede} confirm={setSupersede} />
           <p className="tiny">
             Saving creates a new version and recalculates the draft. The original evidence is preserved.
           </p>
@@ -339,7 +342,11 @@ export function Correct({
           <button type="button" className="secondary" onClick={close} disabled={busy}>
             Cancel
           </button>
-          <button className="primary" type="submit" disabled={busy || !label || reason.trim().length < 5}>
+          <button
+            className="primary"
+            type="submit"
+            disabled={busy || !label || reason.trim().length < 5 || !supersedeReady(item, supersede)}
+          >
             <Save size={16} />
             {busy ? 'Saving…' : 'Save and recalculate'}
           </button>

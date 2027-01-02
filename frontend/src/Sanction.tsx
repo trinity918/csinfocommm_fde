@@ -43,6 +43,8 @@ export function SanctionTerms({
   setState,
   acknowledged,
   acknowledge,
+  aboveConfirmed,
+  confirmAbove,
 }: {
   item: Case
   choice: TermsChoice
@@ -53,6 +55,8 @@ export function SanctionTerms({
   setState: (s: Sanctioned) => void
   acknowledged: boolean
   acknowledge: (value: boolean) => void
+  aboveConfirmed: boolean
+  confirmAbove: (value: boolean) => void
 }) {
   const version = latest(item)
   const offer = version.result.counter_offer
@@ -119,6 +123,8 @@ export function SanctionTerms({
   }, [key, item.id, version.number])
 
   const failing = deviations(state.check)
+  // Same display-only definition as the Policy tab's near-limit flag.
+  const nearLimit = !!state.check?.rules.find((r) => r.id === 'POL-002')?.borderline
   // The engine's own FOIR text keeps the strict comparison ("> 50.00%").
   const foir = state.check?.rules.find((r) => r.id === 'POL-002')?.observed
   return (
@@ -185,7 +191,32 @@ export function SanctionTerms({
                   (foir && foir !== 'Unknown' ? foir : 'unknown') +
                   ' · Policy draft at these terms: ' +
                   state.check.decision}
+        {state.check && !state.checking && nearLimit && (
+          <span className="badge muted-badge near-limit" title="FOIR is within 5% of the cap. Display only.">
+            Near limit
+          </span>
+        )}
       </p>
+      {state.terms && state.terms.months > item.terms.months && (
+        <p className="sanction-note">
+          Tenure longer than requested: {state.terms.months} vs {item.terms.months} months. This lowers the EMI.
+        </p>
+      )}
+      {state.terms && state.terms.principal > item.terms.principal && (
+        <div className="deviation-box above-box">
+          <p>
+            <ShieldAlert size={15} />
+            <span>
+              <strong>Above the requested amount.</strong> {money(state.terms.principal)} is more than the{' '}
+              {money(item.terms.principal)} the applicant asked for. It will be recorded and flagged.
+            </span>
+          </p>
+          <label className="consent">
+            <input type="checkbox" checked={aboveConfirmed} onChange={(e) => confirmAbove(e.target.checked)} />
+            <span>I confirm sanctioning more than the applicant requested.</span>
+          </label>
+        </div>
+      )}
       {!!failing.length && !state.checking && (
         <div className="deviation-box" role="alert">
           <p>

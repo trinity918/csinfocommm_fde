@@ -126,7 +126,7 @@ export default function Why({
             {rule.id === INTEGRITY ? (
               <>
                 · <span className="why-observed">{integrityPhrase(result)}</span> ·{' '}
-                <em>resolve {result.issues.length === 1 ? 'it' : 'them'} to clear it</em>{' '}
+                <em>verify or correct {result.issues.length === 1 ? 'it' : 'them'} in the checklist to clear it</em>{' '}
               </>
             ) : (
               <>

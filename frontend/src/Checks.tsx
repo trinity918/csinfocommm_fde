@@ -67,7 +67,8 @@ export function Checklist({ items, focus, correct, compact = false, draft }: Pro
     ) : (
       <section className="checklist neutral" aria-label="Before you decide">
         <span>
-          No documents to check. The draft is <strong>{draft}</strong> because of the policy result below.
+          No documents or checks to resolve. The draft is <strong>{draft}</strong> because of the policy result
+          below.
         </span>
       </section>
     )

@@ -17,8 +17,10 @@ import { openCount } from './review'
 import { type Sanctioned, type TermsChoice, SanctionTerms, choiceFor, describeTerms, deviations } from './Sanction'
 
 const CHOICES: OfficerDecision[] = ['approve', 'refer', 'reject']
+// A starter, not a finished rationale: the placeholder must be replaced.
+const PLACEHOLDER = '[describe what does not reconcile]'
 const VERIFY =
-  'Refer for document verification: figures do not reconcile. Obtain the original documents from the bank or employer.'
+  'Refer for document verification: ' + PLACEHOLDER + '. Obtain the original documents from the bank or employer.'
 export const title = (d: string) => d[0].toUpperCase() + d.slice(1)
 const KEY = 'creditlens.officer'
 
@@ -66,7 +68,56 @@ export function approvedTermsNote(
   )
 }
 
-export function DecisionRecord({ record, superseded = false }: { record: Officer; superseded?: boolean }) {
+// "Tenure longer than requested: 52 vs 24 months" (a neutral note).
+export const tenureNote = (r: Officer, requested: { months: number }) =>
+  r.tenure_above_request && r.approved_months != null
+    ? 'Tenure longer than requested: ' + r.approved_months + ' vs ' + requested.months + ' months'
+    : ''
+
+// Shown before saving a correction on a version that already has a decision.
+export function SupersedeNotice({
+  item,
+  confirmed,
+  confirm,
+}: {
+  item: Case
+  confirmed: boolean
+  confirm: (value: boolean) => void
+}) {
+  const version = latest(item)
+  const current = item.decisions?.find((d) => d.revision === version.number)
+  if (!current) return null
+  return (
+    <div className={'supersede-notice' + (current.deviation ? ' deviation' : '')} role="note">
+      <p>
+        Saving creates version {version.number + 1} and supersedes the recorded decision ({title(current.final_decision)}
+        {current.deviation ? ' · policy deviation' : ''} by {current.officer}). The case will need a new decision.
+      </p>
+      {current.deviation && (
+        <label className="consent">
+          <input type="checkbox" checked={confirmed} onChange={(e) => confirm(e.target.checked)} />
+          <span>I understand this supersedes a recorded policy-deviation approval.</span>
+        </label>
+      )}
+    </div>
+  )
+}
+
+// True when a correction may be saved: no decision, or the supersede is confirmed.
+export const supersedeReady = (item: Case, confirmed: boolean) => {
+  const current = item.decisions?.find((d) => d.revision === latest(item).number)
+  return !current?.deviation || confirmed
+}
+
+export function DecisionRecord({
+  record,
+  superseded = false,
+  requested,
+}: {
+  record: Officer
+  superseded?: boolean
+  requested?: { principal: number; months: number }
+}) {
   return (
     <div className={'decision-record' + (superseded ? ' superseded' : '')}>
       <div className="inline">
@@ -82,6 +133,11 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
           </span>
         )}
         {record.deviation && <span className="badge deviation-badge">Deviation</span>}
+        {record.principal_above_request && (
+          <span className="badge deviation-badge" title="A larger principal than the applicant requested">
+            Above requested amount
+          </span>
+        )}
         {record.integrity_override_reason && (
           <span className="badge alert-badge" title={HELP.openApproval}>
             Approved with open items
@@ -112,6 +168,13 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
           <strong>Approved terms.</strong> Not recorded (decision predates approved terms).
         </p>
       )}
+      {record.principal_above_request && requested && record.approved_principal != null && (
+        <p className="deviation-line">
+          <strong>Above requested amount.</strong> {money(record.approved_principal)} approved against{' '}
+          {money(requested.principal)} requested; confirmed by the officer.
+        </p>
+      )}
+      {requested && tenureNote(record, requested) && <p>{tenureNote(record, requested)}.</p>}
       {record.deviation && (
         <p className="deviation-line">
           <strong>Policy deviation.</strong> Approved although {(record.deviation_rules ?? []).join(', ')}{' '}
@@ -155,6 +218,9 @@ export default function DecisionPanel({
   }))
   const [sanctioned, setSanctioned] = useState<Sanctioned>({ terms: null, checking: false, error: '' })
   const [acknowledged, setAcknowledged] = useState(false)
+  const [aboveConfirmed, setAboveConfirmed] = useState(false)
+  // A rationale written for one decision or set of terms is not kept for another.
+  const [cleared, setCleared] = useState(false)
   const [officer, setOfficer] = useState(remembered)
   const [rationale, setRationale] = useState('')
   const [integrity, setIntegrity] = useState('')
@@ -168,7 +234,7 @@ export default function DecisionPanel({
         <h3 id="decision-title">
           <Gavel size={16} /> Officer decision recorded
         </h3>
-        <DecisionRecord record={current} />
+        <DecisionRecord record={current} requested={item.terms} />
         <p className="tiny">Decisions are final for a version. A later correction creates a new version to decide.</p>
       </section>
     )
@@ -185,11 +251,28 @@ export default function DecisionPanel({
   const override = !!choice && choice !== compared
   const revised = approving && termsChoice !== 'requested'
   const deviation = approving && deviations(sanctioned.check).length > 0
+  const above = approving && !!sanctioned.terms && sanctioned.terms.principal > item.terms.principal
+  function resetRationale() {
+    if (rationale.trim()) {
+      setRationale('')
+      setCleared(true)
+    }
+  }
+  const changeChoice = (c: OfficerDecision) => {
+    if (c !== choice) resetRationale()
+    setChoice(c)
+  }
+  const changeTerms = (t: TermsChoice) => {
+    if (t !== termsChoice) resetRationale()
+    setTermsChoice(t)
+  }
   // The server re-checks the terms; submit waits for the same check here.
   const pending = approving && (!sanctioned.check || sanctioned.checking || !!sanctioned.error)
   const problems = [
     approving && !sanctioned.terms && 'Enter valid approved terms.',
     deviation && !acknowledged && 'Acknowledge the policy deviation, or choose compliant terms.',
+    above && !aboveConfirmed && 'Confirm that you are sanctioning more than the applicant requested.',
+    rationale.includes(PLACEHOLDER) && 'Replace the bracketed text in the rationale with what you found.',
     !choice && 'Choose a decision.',
     officer.trim().length < 2 && 'Enter your name.',
     rationale.trim().length < 3 && 'Give a rationale.',
@@ -220,6 +303,7 @@ export default function DecisionPanel({
               approved_rate: sanctioned.terms.annual_rate,
               approved_months: sanctioned.terms.months,
               deviation_acknowledged: deviation && acknowledged,
+              exceeds_acknowledged: above && aboveConfirmed,
             }
           : {}),
       })
@@ -258,7 +342,7 @@ export default function DecisionPanel({
                   name="final_decision"
                   value={c}
                   checked={choice === c}
-                  onChange={() => setChoice(c)}
+                  onChange={() => changeChoice(c)}
                 />
                 {title(c)}
                 {c === draft && <small>System draft</small>}
@@ -269,13 +353,15 @@ export default function DecisionPanel({
             <SanctionTerms
               item={item}
               choice={termsChoice}
-              setChoice={setTermsChoice}
+              setChoice={changeTerms}
               other={other}
               setOther={setOther}
               state={sanctioned}
               setState={setSanctioned}
               acknowledged={acknowledged}
               acknowledge={setAcknowledged}
+              aboveConfirmed={aboveConfirmed}
+              confirmAbove={setAboveConfirmed}
             />
           )}
           {override && (
@@ -300,6 +386,11 @@ export default function DecisionPanel({
               placeholder="Full name"
             />
           </label>
+          {cleared && !rationale && (
+            <p className="note" role="status">
+              The rationale was cleared because the decision or the approved terms changed. Write it for this choice.
+            </p>
+          )}
           <label>
             Rationale
             <textarea
@@ -312,7 +403,7 @@ export default function DecisionPanel({
           </label>
           {choice === 'refer' && inconsistent && !rationale && (
             <button type="button" className="link chip" onClick={() => setRationale(VERIFY)}>
-              Use: {VERIFY}
+              Start from: {VERIFY}
             </button>
           )}
           {needsIntegrity && (

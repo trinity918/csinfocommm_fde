@@ -79,6 +79,13 @@ decisions = sa.Table(
     sa.Column("deviation", sa.Boolean),
     sa.Column("deviation_rules", sa.JSON),
     sa.Column("deviation_acknowledged", sa.Boolean),
+    # Every rule at the approved terms, for the note's "At the approved terms"
+    # block: [{id, title, effect, status, observed, threshold}].
+    sa.Column("approved_rules", sa.JSON),
+    # A larger principal (needs confirmation) or a longer tenure (a neutral
+    # note: it lowers the EMI) than the applicant asked for.
+    sa.Column("principal_above_request", sa.Boolean),
+    sa.Column("tenure_above_request", sa.Boolean),
     sa.UniqueConstraint("case_id", "revision"),
 )
 
@@ -166,6 +173,8 @@ class Decision(BaseModel):
     approved_rate: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
     approved_months: int | None = Field(default=None, ge=1, le=600, strict=True)
     deviation_acknowledged: bool = False
+    # Confirms sanctioning a larger principal than requested.
+    exceeds_acknowledged: bool = False
 
 
 READING_UNAVAILABLE = (
@@ -420,6 +429,17 @@ def sanction(case, latest, decision):
         r for r in result["rules"] if r["effect"] == "Reject" and r["status"] == "fail"
     ]
     outcome = result["decision"].casefold()
+    # Recorded for a larger principal or a longer tenure than requested. Only a
+    # larger principal needs an explicit confirmation: a longer tenure is how
+    # the FOIR counter-offer works, and it lends no more money.
+    more_money = approved["principal"] > requested["principal"]
+    if more_money and not decision.exceeds_acknowledged:
+        raise HTTPException(
+            422,
+            "The approved principal is larger than the applicant requested. Confirm "
+            "that you are sanctioning more than the applicant requested, or choose a "
+            "principal within the request.",
+        )
     if failed and not decision.deviation_acknowledged:
         names = "; ".join(
             f"{r['id']} {r['title']} ({r['observed']}, required {r['threshold']})"
@@ -443,6 +463,12 @@ def sanction(case, latest, decision):
         deviation=bool(failed),
         deviation_rules=[r["id"] for r in failed],
         deviation_acknowledged=bool(failed),
+        approved_rules=[
+            {k: r[k] for k in ("id", "title", "effect", "status", "observed", "threshold")}
+            for r in result["rules"]
+        ],
+        principal_above_request=more_money,
+        tenure_above_request=approved["months"] > requested["months"],
     )
 
 
@@ -582,6 +608,8 @@ def create_app(folder=None, router=None, password=None):
                 decided_at=None,
                 decided_revision=None,
                 deviation=False,
+                deviation_history=False,
+                principal_above_request=False,
                 approved_principal=None,
                 approved_rate=None,
                 approved_months=None,
@@ -595,6 +623,9 @@ def create_app(folder=None, router=None, password=None):
             decided_revision=latest["revision"],
             # Only a decision that still applies flags the queue.
             deviation=bool(decided and latest.get("deviation")),
+            # Any decision on the case, current or superseded, was a deviation.
+            deviation_history=any(bool(r.get("deviation")) for r in rows),
+            principal_above_request=bool(decided and latest.get("principal_above_request")),
             # Sanctioned terms of the latest decision (approvals only).
             approved_principal=latest.get("approved_principal"),
             approved_rate=latest.get("approved_rate"),
@@ -831,7 +862,8 @@ def create_app(folder=None, router=None, password=None):
             approved_principal=None, approved_rate=None, approved_months=None,
             approved_emi=None, approved_foir=None, approved_foir_display=None,
             approved_decision=None, deviation=False, deviation_rules=[],
-            deviation_acknowledged=False,
+            deviation_acknowledged=False, approved_rules=None,
+            principal_above_request=False, tenure_above_request=False,
         )
         if decision.final_decision == "approve":
             sanctioned.update(sanction(case, latest, decision))

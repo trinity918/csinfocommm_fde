@@ -509,7 +509,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                       {item.decisions
                         ?.filter((d) => d.revision === entry.number)
                         .map((d) => (
-                          <DecisionRecord key={d.id} record={d} superseded={!d.current} />
+                          <DecisionRecord key={d.id} record={d} superseded={!d.current} requested={item.terms} />
                         ))}
                       <details>
                         <summary>

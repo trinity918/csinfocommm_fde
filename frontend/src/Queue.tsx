@@ -12,7 +12,7 @@ const rowsOpen = (c: CasePreview) =>
 // Queue filters: draft, officer status (with deviation and duplicate), open items.
 function matches(c: CasePreview, draft: string, status: string, open: string) {
   if (draft && c.decision !== draft) return false
-  if (status === 'deviation' && !c.deviation) return false
+  if (status === 'deviation' && !c.deviation_history) return false
   if (status === 'duplicate' && !c.duplicates?.length) return false
   if (['pending', 'decided', 'superseded'].includes(status) && (c.decision_status ?? 'pending') !== status)
     return false
@@ -220,12 +220,26 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                               {item.decided_by ? ' · ' + item.decided_by : ''}
                             </small>
                           )}
-                          {item.deviation && item.decision_status === 'decided' && (
+                          {item.deviation && item.decision_status === 'decided' ? (
                             <span
                               className="badge deviation-badge"
                               title="Approved although a Reject rule fails at the approved terms"
                             >
                               Deviation
+                            </span>
+                          ) : (
+                            item.deviation_history && (
+                              <span
+                                className="badge alert-badge"
+                                title="An earlier decision on this case was a policy deviation; a later version superseded it"
+                              >
+                                Deviation (superseded)
+                              </span>
+                            )
+                          )}
+                          {item.principal_above_request && item.decision_status === 'decided' && (
+                            <span className="badge deviation-badge" title="A larger principal than requested">
+                              Above requested amount
                             </span>
                           )}
                         </div>

@@ -34,7 +34,7 @@ test('open scans count as to resolve, not failed, and the Decide button opens th
   await expect(page.locator('.check-count')).toContainText('0 failed')
   await expect(page.locator('.check-count')).toContainText('1 to resolve')
   const why = page.getByRole('region', { name: 'Why Refer' })
-  await expect(why).toContainText('Evidence integrity · 3 scanned amounts to verify · resolve them to clear it (POL-008)')
+  await expect(why).toContainText('Evidence integrity · 3 scanned amounts to verify · verify or correct them in the checklist to clear it (POL-008)')
   await expect(why).not.toContainText('open item')
   await expect(page.locator('.counter-quiet')).toHaveCount(0)
   await page.getByRole('button', { name: 'Decide', exact: true }).click()

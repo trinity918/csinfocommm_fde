@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Check, PencilLine, Save, X } from 'lucide-react'
 import { type Case, type Span, latest, money, post, prettyMonth, prettyTime } from './api'
 import { Alert } from './shared'
+import { SupersedeNotice, supersedeReady } from './DecisionPanel'
 
 export const PAY = ['gross', 'deductions', 'net'] as const
 const AMOUNTS = ['gross', 'deductions', 'net', 'opening', 'closing'] as const
@@ -71,6 +72,7 @@ export function ReviewForm({
 }) {
   const [confirmed, setConfirmed] = useState(false)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const [supersede, setSupersede] = useState(false)
   const [reason, setReason] = useState('')
   const [amount, setAmount] = useState('')
   const [field, setField] = useState<'amount' | 'balance' | ''>('')
@@ -81,6 +83,7 @@ export function ReviewForm({
   const many = mode.kind === 'verify' && mode.ids.length > 1
   const ready =
     reason.trim().length >= 5 &&
+    supersedeReady(item, supersede) &&
     (mode.kind === 'verify'
       ? many
         ? mode.ids.every((id) => ticked.has(id))
@@ -223,6 +226,7 @@ export function ReviewForm({
             }
           />
         </label>
+        <SupersedeNotice item={item} confirmed={supersede} confirm={setSupersede} />
         <p className="tiny">Saving creates one new version and recalculates the draft.</p>
       </fieldset>
       {error && <Alert>{error}</Alert>}

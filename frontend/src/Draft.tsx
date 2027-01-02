@@ -1,10 +1,10 @@
 import { Fragment, type ReactNode } from 'react'
 import { Printer } from 'lucide-react'
-import DecisionPanel, { revisedApproval, title } from './DecisionPanel'
+import DecisionPanel, { revisedApproval, tenureNote, title } from './DecisionPanel'
 import { describeTerms } from './Sanction'
 import './decision.css'
 import { missingSummaries } from './review'
-import { type Case, type LoanTerms, type Officer, type Span, type Version, fieldName, money, prettyDate, prettyTime, readable, valueOf } from './api'
+import { type Case, type LoanTerms, type Officer, type Span, type Terms, type Version, fieldName, money, prettyDate, prettyTime, readable, valueOf } from './api'
 
 const line = (span: Span) => span.id.split(':').at(-1)?.replace(/^l/, '') ?? '?'
 
@@ -38,10 +38,42 @@ function sourceRefs(item: Case, spans: Map<string, Span>, ids: string[]) {
 }
 
 export const LEGACY_TERMS = 'not recorded (decision predates approved terms)'
+// The stored re-assessment at the approved terms, as plain lines.
+function approvedLines(d: Officer, requested: Terms) {
+  const lines = [
+    'Approved terms: ' +
+      describeTerms({ principal: d.approved_principal!, months: d.approved_months!, annual_rate: d.approved_rate! }) +
+      ' (requested ' +
+      describeTerms(requested) +
+      ')',
+    'EMI ' +
+      (d.approved_emi != null ? money(d.approved_emi) : 'unknown') +
+      ' · FOIR ' +
+      (d.approved_foir_display ?? (d.approved_foir != null ? d.approved_foir.toFixed(2) + '%' : 'unknown')),
+    'Policy draft at these terms: ' + (d.approved_decision ? title(d.approved_decision) : 'not recorded'),
+  ]
+  const rules = d.approved_rules
+  if (rules) {
+    const failing = rules.filter((r) => r.status !== 'pass')
+    lines.push(
+      ...(failing.length
+        ? failing.map(
+            (r) =>
+              r.id + ' ' + r.title + ': ' + (r.status === 'fail' ? 'fails' : "can't assess yet") + ' · ' +
+              readable(r.observed) + ' (limit ' + r.threshold + ') · ' + r.effect + ' rule',
+          )
+        : ['All ' + rules.length + ' checks pass at the approved terms.']),
+    )
+  } else if (d.deviation_rules?.length) {
+    lines.push('Failing Reject rules at these terms: ' + d.deviation_rules.join(', '))
+  }
+  return lines
+}
+
 const OFFICER_LINE = /^A credit officer must review the evidence and make the final decision\.$/
 
 // The recorded decision as plain lines, shared by the text export and print.
-export function signoffRows(d: Officer): [string, string][] {
+export function signoffRows(d: Officer, requested?: Terms): [string, string][] {
   const rows: [string, string][] = [['Officer', d.officer]]
   let decision = title(d.final_decision)
   if (d.override)
@@ -62,6 +94,12 @@ export function signoffRows(d: Officer): [string, string][] {
         (d.approved_decision ? ' · policy draft at these terms ' + title(d.approved_decision) : ''),
     ])
   else if (d.final_decision === 'approve') rows.push(['Approved terms', LEGACY_TERMS])
+  if (requested && d.principal_above_request && d.approved_principal != null)
+    rows.push([
+      'Above requested amount',
+      money(d.approved_principal) + ' approved against ' + money(requested.principal) + ' requested (confirmed by the officer)',
+    ])
+  if (requested && tenureNote(d, requested)) rows.push(['Tenure', tenureNote(d, requested)])
   if (d.final_decision === 'approve' && d.deviation != null) {
     const rules = d.deviation_rules ?? []
     rows.push([
@@ -108,11 +146,28 @@ export default function Draft({
     '% p.a. · Applied ' +
     prettyDate(item.terms.application_date)
   const facts = Object.entries(result.facts)
+  // A decision at other terms than requested: everything computed from the
+  // request is labelled as such, and the approved-terms result is shown too.
+  const revised =
+    !!decided &&
+    decided.approved_principal != null &&
+    (decided.approved_principal !== item.terms.principal ||
+      decided.approved_months !== item.terms.months ||
+      (decided.approved_rate ?? item.terms.annual_rate) !== item.terms.annual_rate)
+  const atRequested = revised ? ' at the requested terms' : ''
   // Once decided, the engine's "an officer must decide" line no longer applies.
   const note = readable(result.note)
     .split('\n')
     .filter((l) => !(decided && OFFICER_LINE.test(l)))
+    .map((l) =>
+      revised
+        ? l
+            .replace(/^Draft recommendation — /, 'Draft recommendation at the requested terms — ')
+            .replace(/^All (\d+) checks passed/, 'At the requested terms, all $1 checks passed')
+        : l,
+    )
     .join('\n')
+  const approvedRows = revised ? approvedLines(decided!, item.terms) : []
   const missing = missingSummaries(result)
   const data = [
     decided
@@ -122,13 +177,14 @@ export default function Draft({
     terms,
     'Policy ' + result.policy_version + ' · Labels by ' + version.provider + ' ' + version.model + ' · Generated ' + generated,
     '',
-    decided ? 'SYSTEM DRAFT (FOR REFERENCE)' : 'SYSTEM DRAFT',
+    (decided ? 'SYSTEM DRAFT (FOR REFERENCE)' : 'SYSTEM DRAFT') + atRequested.toUpperCase(),
     note,
     '',
-    'FIGURES',
+    ...(revised ? ['AT THE APPROVED TERMS', ...approvedRows, ''] : []),
+    'FIGURES' + atRequested.toUpperCase(),
     ...facts.map(([k, f]) => fieldName(k) + ': ' + valueOf(f) + ' · ' + readable(f.formula) + (f.sources.length ? ' · Sources: ' + refs(f.sources) : '')),
     '',
-    'POLICY CHECKS',
+    'POLICY CHECKS' + atRequested.toUpperCase(),
     ...result.rules.map(
       (r) =>
         [r.id, r.title, r.status, readable(r.observed), 'Required ' + r.threshold].join(' · ') +
@@ -142,7 +198,7 @@ export default function Draft({
     '',
     'OFFICER SIGN-OFF',
     ...(decided
-      ? [...signoffRows(decided).map(([k, v]) => k + ': ' + v), 'Signature: on the printed note']
+      ? [...signoffRows(decided, item.terms).map(([k, v]) => k + ': ' + v), 'Signature: on the printed note']
       : [
           'Officer name: ______________________',
           'Decision: [ ] Approve  [ ] Refer  [ ] Reject',
@@ -182,7 +238,7 @@ export default function Draft({
           <dd>{item.id}</dd>
         </div>
         <div>
-          <dt>Terms</dt>
+          <dt>Requested</dt>
           <dd>{terms}</dd>
         </div>
         <div>
@@ -203,7 +259,18 @@ export default function Draft({
         </div>
       </dl>
       <div className="screen-only">{children}</div>
+      {revised && <h3 className="note-heading">System draft at the requested terms</h3>}
       <p className="system-note">{note}</p>
+      {revised && (
+        <section className="approved-block" aria-labelledby="approved-title">
+          <h3 id="approved-title">At the approved terms</h3>
+          <ul>
+            {approvedRows.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {result.issues.length + missing.length > 0 && (
         <ul>
           {missing.map((m) => (
@@ -218,7 +285,7 @@ export default function Draft({
       )}
       <DecisionPanel key={preset?.key} item={item} saved={saved} preset={preset?.terms} />
       <section className="print-only">
-        <h3>Figures and sources</h3>
+        <h3>Figures and sources{atRequested}</h3>
         <table className="print-table">
           <thead>
             <tr>
@@ -243,7 +310,7 @@ export default function Draft({
         </table>
       </section>
       <section className="print-only">
-        <h3>Policy checks</h3>
+        <h3>Policy checks{atRequested}</h3>
         <table className="print-table">
           <thead>
             <tr>
@@ -275,7 +342,7 @@ export default function Draft({
         <h3>Officer sign-off</h3>
         {decided ? (
           <div className="sign-grid">
-            {signoffRows(decided).map(([k, v]) => (
+            {signoffRows(decided, item.terms).map(([k, v]) => (
               <Fragment key={k}>
                 <span>{k}</span>
                 <span className={k === 'Policy deviation' && decided.deviation ? 'deviation-print' : undefined}>
