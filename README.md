@@ -27,8 +27,8 @@ The goal is not an AI that approves loans. It is a first draft the officer can c
 5. **Worked arithmetic.** Every figure shows its formula with the numbers substituted, for example "100 × (₹8,500.00 + ₹14,122.04) ÷ ₹68,000.00 = 33.27%; limit 50%". Passes within 5% of a limit carry a display-only *Near limit* chip.
 6. **Evidence and corrections.** Selecting a figure highlights its source line in the PDF. A label correction can apply to every matching transaction in one version. Scanned payslip amounts, including Hindi labels, are verified field by field beside the scan, and misreads are corrected with an audit trail. The officer stays on the same tab after saving.
 7. **Simulate and counter-offer.** The officer can try other terms or the stricter policy 2.0 without changing the case, and carry those terms into the decision.
-8. **Officer decision.** The officer records Approve, Refer or Reject with a rationale. An approval records the sanctioned principal, rate and tenure, which are re-checked against the policy. If a reject rule still fails at those terms, it is a *deviation*: it must be acknowledged, and it is badged on the record and in the queue. Approving with open items needs a separate reason. Decisions are immutable per version.
-9. **Printed note.** It is watermarked DRAFT until a decision is recorded. After that it becomes a decision note with a filled sign-off: officer, decision, approved terms, deviation status, reasons, time and version.
+8. **Officer decision.** The officer records Approve, Refer or Reject with a rationale. An approval records the sanctioned principal, rate and tenure, which are re-checked against the policy. If a reject rule still fails at those terms, it is a *deviation*: it must be acknowledged, and it is badged on the record and in the queue. The queue keeps showing it after a later correction supersedes it. Sanctioning more than the requested principal needs its own confirmation. Approving with open items needs a separate reason. Decisions are immutable per version, and a correction warns before it supersedes one.
+9. **Printed note.** It is watermarked DRAFT until a decision is recorded. After that it becomes a decision note with a filled sign-off: officer, decision, approved terms, deviation status, reasons, time and version. When the approved terms differ from the request, the note separates the checks at the requested terms from an assessment at the approved terms.
 
 ## How it works
 
@@ -170,7 +170,9 @@ All runs stayed within the providers' free tiers, so the running cost for this e
 - **Help text is hover-only.** Explanations of FOIR, rule ids and similar terms are tooltips, so they do not appear on touch screens or keyboard focus.
 - **Free-tier quotas.** Groq allows 100 requests per day per model on the free tier, and Gemini's limits are set per project in AI Studio. The app caps provider calls with `INFERENCE_CALLS_PER_MINUTE` and `INFERENCE_CALLS_PER_DAY`. Google's free tier may use inputs to improve its products, which is one more reason the upload gate accepts only marked synthetic documents.
 - **Only uploaded evidence.** There is no bureau, KYC or employer check: the system reads only what is uploaded.
-- **No adding documents to an existing case.** If documents are missing, the officer uploads the complete set as a new application.
+- **No adding documents to an existing case.** If documents are missing, the officer uploads the complete set as a new application. The incomplete case cannot be closed or linked to the new one; it stays pending, flagged as a possible duplicate.
+- **History flags are partial.** A superseded deviation stays visible in the queue, but a superseded above-request approval does not, and there is no filter for above-request sanctions. Both remain in the case history.
+- **Inconsistencies have no resolve action.** A balance that does not reconcile can be inspected and the file referred or approved with a reason, but it cannot be marked resolved.
 
 **What an enterprise deployment would still need.** These are deliberately not built. Partial versions would give false assurance:
 
