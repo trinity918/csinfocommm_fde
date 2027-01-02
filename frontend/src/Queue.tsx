@@ -172,6 +172,14 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                               {item.decided_by ? ' · ' + item.decided_by : ''}
                             </small>
                           )}
+                          {item.deviation && item.decision_status === 'decided' && (
+                            <span
+                              className="badge deviation-badge"
+                              title="Approved although a Reject rule fails at the approved terms"
+                            >
+                              Deviation
+                            </span>
+                          )}
                         </div>
                       </td>
                     )}

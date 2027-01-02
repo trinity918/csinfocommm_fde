@@ -123,7 +123,7 @@
   color: var(--amber);
   padding-top: 2px;
 }
-.checklist.empty {
+.checklist.neutral {
   color: var(--muted);
   background: var(--light);
 }
@@ -135,10 +135,10 @@
   margin-bottom: 17px;
   font-size: 13px;
 }
-.why.Reject {
+.why.why-reject {
   border-left-color: var(--alert);
 }
-.why.approve {
+.why.why-approve {
   border-left-color: var(--action);
 }
 .why ul {

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, Save, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, Gavel, Save, SlidersHorizontal } from 'lucide-react'
 import {
   type Assessment,
   type Case,
+  type LoanTerms,
   type Span,
   type Row,
   type Correction,
@@ -27,8 +28,7 @@ export function Difference({
 }) {
   const changed = Object.keys(after.facts).filter(
     (key) =>
-      before.facts[key]?.value !== after.facts[key].value ||
-      (simulation && ['foir', 'eligible_principal', 'proposed_emi'].includes(key)),
+      before.facts[key]?.value !== after.facts[key].value,
   )
   const findings = after.rules.filter((rule) => {
     const prior = before.rules.find((item) => item.id === rule.id)
@@ -82,8 +82,20 @@ export function Difference({
   )
 }
 
-export function Simulate({ item, close, preset }: { item: Case; close: () => void; preset?: Preset }) {
+export function Simulate({
+  item,
+  close,
+  preset,
+  use,
+}: {
+  item: Case
+  close: () => void
+  preset?: Preset
+  // Carries the compared terms into the decision form.
+  use?: (terms: LoanTerms) => void
+}) {
   const [result, setResult] = useState<Assessment>()
+  const [scenario, setScenario] = useState<LoanTerms & { policy_version: string }>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
@@ -106,6 +118,7 @@ export function Simulate({ item, close, preset }: { item: Case; close: () => voi
     setResult(undefined)
     try {
       setResult(await post<Assessment>('/cases/' + item.id + '/simulate', payload))
+      setScenario({ ...payload, policy_version: String(payload.policy_version) })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -151,6 +164,25 @@ export function Simulate({ item, close, preset }: { item: Case; close: () => voi
                 offer={result.counter_offer}
                 passes={settled(result)}
               />
+              {use &&
+                scenario &&
+                (scenario.policy_version === base.policy_version ? (
+                  <button
+                    type="button"
+                    className="secondary use-terms"
+                    onClick={() =>
+                      use({ principal: scenario.principal, annual_rate: scenario.annual_rate, months: scenario.months })
+                    }
+                  >
+                    <Gavel size={16} />
+                    Use these terms in the decision
+                  </button>
+                ) : (
+                  <p className="tiny">
+                    Decisions are checked under the case policy {base.policy_version}. Compare under policy{' '}
+                    {base.policy_version} to use these terms in the decision.
+                  </p>
+                ))}
             </div>
           )}
         </fieldset>

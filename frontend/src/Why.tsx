@@ -37,7 +37,7 @@ export default function Why({
   const blockers = result.rules.filter((r) => r.status !== 'pass')
   if (!blockers.length)
     return (
-      <section className="why approve" aria-labelledby="why-title">
+      <section className="why why-approve" aria-labelledby="why-title">
         <h3 id="why-title">Why Approve</h3>
         <p>
           All {result.rules.length} checks passed under policy {result.policy_version}. The officer still makes the
@@ -53,7 +53,7 @@ export default function Why({
   const offer = result.counter_offer
   const options = offer?.needed && offer.available ? [offer.max_principal, offer.min_months] : []
   return (
-    <section className={'why ' + result.decision} aria-labelledby="why-title">
+    <section className={'why why-' + result.decision.toLowerCase()} aria-labelledby="why-title">
       <h3 id="why-title">Why {result.decision}</h3>
       <ul>
         {ordered.map((rule) => (

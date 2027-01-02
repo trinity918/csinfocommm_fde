@@ -1,4 +1,4 @@
-import { FileSearch, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { FileSearch, Gavel, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { type Assessment, type CounterOffer, type CounterOption, money, plural } from './api'
 
 export type Preset = { principal: number; months: number; label: string }
@@ -11,10 +11,12 @@ function Option({
   heading,
   option,
   load,
+  use,
 }: {
   heading: string
   option: CounterOption
   load?: (preset: Preset) => void
+  use?: (preset: Preset) => void
 }) {
   return (
     <div className="counter-option">
@@ -35,6 +37,16 @@ function Option({
           Load into Simulate
         </button>
       )}
+      {use && (
+        <button
+          type="button"
+          className="link"
+          onClick={() => use({ principal: option.principal, months: option.months, label: heading })}
+        >
+          <Gavel size={15} />
+          Use these terms in the decision
+        </button>
+      )}
     </div>
   )
 }
@@ -43,9 +55,12 @@ export default function CounterOfferCard({
   offer,
   passes,
   load,
+  use,
   focus,
 }: {
   offer?: CounterOffer
+  // Hands the option's terms (at the requested rate) to the decision form.
+  use?: (preset: Preset) => void
   // True only when POL-002 and POL-008 both pass. An unknown FOIR is not "within
   // the cap", and a FOIR read from evidence with open items is not yet settled.
   passes: boolean
@@ -71,10 +86,10 @@ export default function CounterOfferCard({
       ) : (
         <div className="counter-options">
           {offer.max_principal && (
-            <Option heading="Largest principal at the requested tenure" option={offer.max_principal} load={load} />
+            <Option heading="Largest principal at the requested tenure" option={offer.max_principal} load={load} use={use} />
           )}
           {offer.min_months && (
-            <Option heading="Shortest tenure for the requested principal" option={offer.min_months} load={load} />
+            <Option heading="Shortest tenure for the requested principal" option={offer.min_months} load={load} use={use} />
           )}
         </div>
       )}

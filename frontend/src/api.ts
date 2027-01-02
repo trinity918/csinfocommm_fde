@@ -119,13 +119,27 @@ export type Officer = {
   officer: string
   recorded_at: string
   current: boolean
+  // Approvals only; absent or null on decisions recorded before terms were kept.
+  approved_principal?: number | null
+  approved_rate?: number | null
+  approved_months?: number | null
+  approved_emi?: number | null
+  approved_foir?: number | null
+  approved_decision?: OfficerDecision | null
+  deviation?: boolean | null
+  deviation_rules?: string[] | null
+  deviation_acknowledged?: boolean | null
 }
+// Loan terms an officer can sanction: requested, a counter-offer or their own.
+export type LoanTerms = { principal: number; annual_rate: number; months: number }
 export type DecisionState = {
   decision_status?: 'pending' | 'decided' | 'superseded'
   final_decision?: OfficerDecision | null
   decided_by?: string | null
   decided_at?: string | null
   decided_revision?: number | null
+  // The current decision approves although a Reject rule fails at its terms.
+  deviation?: boolean
 }
 export type Case = DecisionState & {
   id: string

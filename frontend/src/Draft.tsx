@@ -3,7 +3,7 @@ import { Printer } from 'lucide-react'
 import DecisionPanel, { title } from './DecisionPanel'
 import './decision.css'
 import { missingSummaries } from './review'
-import { type Case, type Span, type Version, fieldName, money, prettyDate, prettyTime, readable, valueOf } from './api'
+import { type Case, type LoanTerms, type Span, type Version, fieldName, money, prettyDate, prettyTime, readable, valueOf } from './api'
 
 const line = (span: Span) => span.id.split(':').at(-1)?.replace(/^l/, '') ?? '?'
 
@@ -42,12 +42,14 @@ export default function Draft({
   spans,
   children,
   saved,
+  preset,
 }: {
   item: Case
   version: Version
   spans: Map<string, Span>
   children?: ReactNode
   saved: (c: Case) => void
+  preset?: { terms: LoanTerms; key: number }
 }) {
   const { result } = version
   const decided = item.decisions?.find((d) => d.revision === version.number)
@@ -149,7 +151,7 @@ export default function Draft({
           ))}
         </ul>
       )}
-      <DecisionPanel item={item} saved={saved} />
+      <DecisionPanel key={preset?.key} item={item} saved={saved} preset={preset?.terms} />
       <section className="print-only">
         <h3>Figures and sources</h3>
         <table className="print-table">

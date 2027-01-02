@@ -1,0 +1,174 @@
+"""C-1 and C-9: an approval records the sanctioned terms, the server
+re-assesses at them, and approving while a Reject rule still fails at those
+terms is a recorded, acknowledged policy deviation."""
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+import sqlalchemy as sa
+from fastapi.testclient import TestClient
+
+from backend.inference import Provider, Router
+from backend.main import create_app
+from tests.e2e_server import _gold_answers, provider
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLES = ROOT / "data" / "samples"
+RATIONALE = "Income verified with employer and existing loan statement reviewed."
+
+
+@pytest.fixture(scope="module")
+def answers():
+    return _gold_answers()
+
+
+@pytest.fixture
+def client(tmp_path, answers):
+    router = Router([Provider("groq", "stand-in", "x")], httpx.MockTransport(provider(answers)))
+    return TestClient(create_app(tmp_path, router, ""))
+
+
+def upload(client, sample):
+    folder = SAMPLES / sample
+    terms = json.loads((folder / "terms.json").read_text())
+    response = client.post(
+        "/api/cases",
+        data={**terms, "synthetic": "true"},
+        files=[
+            ("files", (n, (folder / n).read_bytes(), "application/pdf"))
+            for n in ("statement.pdf", "salary.pdf")
+        ],
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def decide(client, case, **body):
+    payload = {"revision": case["versions"][-1]["number"], "officer": "A. Officer", **body}
+    return client.post(f"/api/cases/{case['id']}/decision", json=payload)
+
+
+def test_approving_a_verified_reject_at_requested_terms_is_an_acknowledged_deviation(client):
+    case = upload(client, "C02")
+    assert case["versions"][0]["result"]["decision"] == "Reject"
+    blocked = decide(client, case, final_decision="approve", rationale=RATIONALE)
+    assert blocked.status_code == 422
+    assert "POL-002" in blocked.json()["detail"] and "deviation" in blocked.json()["detail"]
+    response = decide(
+        client, case, final_decision="approve", rationale=RATIONALE, deviation_acknowledged=True
+    )
+    assert response.status_code == 201, response.text
+    record = response.json()["decisions"][0]
+    terms = case["terms"]
+    assert record["approved_principal"] == terms["principal"]
+    assert record["approved_months"] == terms["months"]
+    assert record["approved_rate"] == terms["annual_rate"]
+    assert record["approved_decision"] == "reject"
+    assert record["approved_foir"] > 50
+    assert record["deviation"] is True
+    assert record["deviation_rules"] == ["POL-002"]
+    assert record["deviation_acknowledged"] is True
+    [item] = client.get("/api/cases").json()
+    assert item["deviation"] is True
+
+
+def test_approving_at_compliant_counter_offer_terms_is_not_a_deviation(client):
+    case = upload(client, "C02")
+    offer = case["versions"][0]["result"]["counter_offer"]["max_principal"]
+    response = decide(
+        client,
+        case,
+        final_decision="approve",
+        rationale=RATIONALE,
+        approved_principal=offer["principal"],
+        approved_months=offer["months"],
+        approved_rate=case["terms"]["annual_rate"],
+    )
+    assert response.status_code == 201, response.text
+    record = response.json()["decisions"][0]
+    assert record["deviation"] is False and record["deviation_rules"] == []
+    assert record["approved_decision"] == "approve"
+    assert record["approved_foir"] <= 50
+    assert record["approved_emi"] == offer["emi"]
+    # Still an override of the recorded draft, which was made at the requested terms.
+    assert record["override"] is True and record["draft_decision"] == "reject"
+    assert client.get("/api/cases").json()[0]["deviation"] is False
+
+
+def test_approval_terms_are_validated(client):
+    case = upload(client, "C01")
+    for bad in (
+        dict(approved_principal=0),
+        dict(approved_months=0),
+        dict(approved_rate=-1),
+        dict(approved_months=2.5),
+    ):
+        response = decide(client, case, final_decision="approve", rationale="Matches draft", **bad)
+        assert response.status_code == 422, bad
+
+
+def test_approving_outside_the_tenure_range_is_a_deviation_on_pol_009(client):
+    case = upload(client, "C01")
+    body = dict(
+        final_decision="approve", rationale=RATIONALE,
+        approved_principal=100000, approved_months=72,
+        approved_rate=case["terms"]["annual_rate"],
+    )
+    blocked = decide(client, case, **body)
+    assert blocked.status_code == 422 and "POL-009" in blocked.json()["detail"]
+    record = decide(client, case, **body, deviation_acknowledged=True).json()["decisions"][0]
+    assert record["deviation_rules"] == ["POL-009"]
+    assert record["approved_decision"] == "reject"
+
+
+def test_approving_over_a_refer_rule_is_not_a_deviation_but_needs_a_reason(client):
+    case = upload(client, "C03")  # fails POL-005, a Refer rule
+    assert case["versions"][0]["result"]["decision"] == "Refer"
+    short = decide(client, case, final_decision="approve", rationale="ok fine")
+    assert short.status_code == 422
+    response = decide(client, case, final_decision="approve", rationale=RATIONALE)
+    assert response.status_code == 201, response.text
+    record = response.json()["decisions"][0]
+    assert record["approved_decision"] == "refer"
+    assert record["deviation"] is False and record["deviation_rules"] == []
+
+
+def test_refer_and_reject_record_no_terms(client):
+    case = upload(client, "C02")
+    response = decide(
+        client, case, final_decision="reject", rationale="FOIR above cap",
+        approved_principal=1000, approved_months=12, approved_rate=10,
+    )
+    assert response.status_code == 201
+    record = response.json()["decisions"][0]
+    assert record["approved_principal"] is None and record["deviation"] is False
+
+
+def test_decisions_stored_before_terms_existed_still_load(tmp_path, answers):
+    """An older database without the new columns is migrated in place."""
+    router = Router([Provider("groq", "stand-in", "x")], httpx.MockTransport(provider(answers)))
+    engine = sa.create_engine(sa.URL.create("sqlite", database=str(tmp_path / "cases.sqlite")))
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id VARCHAR NOT NULL,"
+            " revision INTEGER NOT NULL, final_decision VARCHAR NOT NULL, draft_decision VARCHAR"
+            " NOT NULL, override BOOLEAN NOT NULL, rationale VARCHAR NOT NULL,"
+            " integrity_override_reason VARCHAR, open_issues INTEGER NOT NULL, officer VARCHAR"
+            " NOT NULL, recorded_at VARCHAR NOT NULL, UNIQUE (case_id, revision))"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO decisions (case_id, revision, final_decision, draft_decision, override,"
+            " rationale, open_issues, officer, recorded_at) VALUES ('old', 1, 'approve',"
+            " 'approve', 0, 'Matches draft', 0, 'B. Officer', '2026-12-01T00:00:00+00:00')"
+        )
+    engine.dispose()
+    client = TestClient(create_app(tmp_path, router, ""))
+    case = upload(client, "C01")
+    assert decide(client, case, final_decision="approve", rationale="Matches draft").status_code == 201
+    with sa.create_engine(sa.URL.create("sqlite", database=str(tmp_path / "cases.sqlite"))).connect() as conn:
+        old = conn.exec_driver_sql(
+            "SELECT approved_principal, deviation FROM decisions WHERE case_id='old'"
+        ).one()
+    assert old == (None, None)

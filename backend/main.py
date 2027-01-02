@@ -64,8 +64,32 @@ decisions = sa.Table(
     sa.Column("open_issues", sa.Integer, nullable=False),
     sa.Column("officer", sa.String, nullable=False),
     sa.Column("recorded_at", sa.String, nullable=False),
+    # Sanctioned terms and the server's re-assessment at them (approvals only).
+    # Nullable: decisions recorded before these columns existed have none.
+    sa.Column("approved_principal", sa.Float),
+    sa.Column("approved_rate", sa.Float),
+    sa.Column("approved_months", sa.Integer),
+    sa.Column("approved_emi", sa.Float),
+    sa.Column("approved_foir", sa.Float),
+    sa.Column("approved_decision", sa.String),
+    # A policy deviation: a Reject-effect rule still fails at the approved terms.
+    sa.Column("deviation", sa.Boolean),
+    sa.Column("deviation_rules", sa.JSON),
+    sa.Column("deviation_acknowledged", sa.Boolean),
     sa.UniqueConstraint("case_id", "revision"),
 )
+
+
+def migrate(db):
+    """Add columns introduced after a database was created. Additive only."""
+    present = {c["name"] for c in sa.inspect(db).get_columns("decisions")}
+    with db.begin() as conn:
+        for column in decisions.columns:
+            if column.name not in present:
+                kind = column.type.compile(dialect=db.dialect)
+                conn.exec_driver_sql(
+                    f'ALTER TABLE decisions ADD COLUMN "{column.name}" {kind}'
+                )
 
 
 class Terms(BaseModel):
@@ -131,6 +155,13 @@ class Decision(BaseModel):
     rationale: str = Field(min_length=3, max_length=2000)
     officer: str = Field(min_length=2, max_length=100)
     integrity_override_reason: str | None = Field(default=None, max_length=2000)
+    # Sanctioned terms for an approval. Each defaults to the requested term.
+    approved_principal: float | None = Field(
+        default=None, gt=0, le=1e10, allow_inf_nan=False
+    )
+    approved_rate: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    approved_months: int | None = Field(default=None, ge=1, le=600, strict=True)
+    deviation_acknowledged: bool = False
 
 
 FIELD_RULES = {
@@ -263,6 +294,64 @@ def apply_edit(case, edit):
     )
 
 
+def sanction(case, latest, decision):
+    """Re-assess at the approved terms with the same engine call as /simulate.
+
+    A Reject-effect rule that fails at those terms makes the approval a policy
+    deviation, which the officer must acknowledge explicitly.
+    """
+    requested = case["terms"]
+    approved = dict(
+        principal=decision.approved_principal or requested["principal"],
+        annual_rate=(
+            requested["annual_rate"]
+            if decision.approved_rate is None
+            else decision.approved_rate
+        ),
+        months=decision.approved_months or requested["months"],
+    )
+    try:
+        result = assess(
+            case["documents"],
+            latest["labels"],
+            {**requested, **approved},
+            latest["result"]["policy_version"],
+        )
+    except ValueError as exc:
+        raise HTTPException(422, f"Approved terms: {exc}") from exc
+    failed = [
+        r for r in result["rules"] if r["effect"] == "Reject" and r["status"] == "fail"
+    ]
+    outcome = result["decision"].casefold()
+    if outcome != "approve" and not meaningful(decision.rationale, 20):
+        raise HTTPException(
+            422,
+            f"The policy draft at the approved terms is {result['decision']}. Explain "
+            "in at least 20 characters and three words why you approve.",
+        )
+    if failed and not decision.deviation_acknowledged:
+        names = "; ".join(
+            f"{r['id']} {r['title']} ({r['observed']}, required {r['threshold']})"
+            for r in failed
+        )
+        raise HTTPException(
+            422,
+            f"Approving at these terms is a policy deviation: {names} fails. "
+            "Acknowledge the deviation to record it, or choose compliant terms.",
+        )
+    return dict(
+        approved_principal=approved["principal"],
+        approved_rate=approved["annual_rate"],
+        approved_months=approved["months"],
+        approved_emi=result["facts"]["proposed_emi"]["value"],
+        approved_foir=result["facts"]["foir"]["value"],
+        approved_decision=outcome,
+        deviation=bool(failed),
+        deviation_rules=[r["id"] for r in failed],
+        deviation_acknowledged=bool(failed),
+    )
+
+
 def create_app(folder=None, router=None, password=None):
     folder = Path(folder or os.environ.get("STORAGE_DIR", ROOT / "storage"))
     folder.mkdir(parents=True, exist_ok=True)
@@ -270,6 +359,7 @@ def create_app(folder=None, router=None, password=None):
         sa.URL.create("sqlite", database=str(folder / "cases.sqlite"))
     )
     metadata.create_all(db)
+    migrate(db)
     router = router or Router(configured())
     password = os.getenv("REVIEW_PASSWORD", "") if password is None else password
     if os.getenv("RENDER") and (len(password) < 16 or not router.providers):
@@ -391,13 +481,17 @@ def create_app(folder=None, router=None, password=None):
                 decided_by=None,
                 decided_at=None,
                 decided_revision=None,
+                deviation=False,
             )
+        decided = latest["revision"] == revision
         return dict(
-            decision_status="decided" if latest["revision"] == revision else "superseded",
+            decision_status="decided" if decided else "superseded",
             final_decision=latest["final_decision"],
             decided_by=latest["officer"],
             decided_at=latest["recorded_at"],
             decided_revision=latest["revision"],
+            # Only a decision that still applies flags the queue.
+            deviation=bool(decided and latest.get("deviation")),
         )
 
     def with_decisions(case, conn):
@@ -626,6 +720,13 @@ def create_app(folder=None, router=None, password=None):
                 )
         elif decision.final_decision != "approve" or not issues:
             integrity = None
+        sanctioned = dict(
+            approved_principal=None, approved_rate=None, approved_months=None,
+            approved_emi=None, approved_foir=None, approved_decision=None,
+            deviation=False, deviation_rules=[], deviation_acknowledged=False,
+        )
+        if decision.final_decision == "approve":
+            sanctioned.update(sanction(case, latest, decision))
         record = dict(
             case_id=cid,
             revision=decision.revision,
@@ -637,6 +738,7 @@ def create_app(folder=None, router=None, password=None):
             open_issues=len(issues),
             officer=" ".join(decision.officer.split()),
             recorded_at=now(),
+            **sanctioned,
         )
         try:
             with db.begin() as conn:

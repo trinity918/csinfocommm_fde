@@ -51,7 +51,7 @@ export function Checklist({ items, focus, correct, compact = false, draft }: Pro
         <span>No open items. The officer still makes the final decision.</span>
       </section>
     ) : (
-      <section className="checklist empty" aria-label="Before you decide">
+      <section className="checklist neutral" aria-label="Before you decide">
         <span>
           No documents to check. The draft is <strong>{draft}</strong> because of the policy result below.
         </span>

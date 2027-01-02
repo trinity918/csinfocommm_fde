@@ -13,6 +13,7 @@ import {
 import {
   type Case,
   type Correction,
+  type LoanTerms,
   type Span,
   type Rule,
   fieldName,
@@ -124,6 +125,8 @@ type Tab = (typeof tabs)[number]
 export default function Workspace({ item, update }: { item: Case; update: (item: Case) => void }) {
   const [tab, changeTab] = useState<Tab>('Overview')
   const [simulate, setSimulate] = useState<Preset | boolean>(false)
+  // Terms handed to the decision form; the key remounts it with them.
+  const [decisionTerms, setDecisionTerms] = useState<{ terms: LoanTerms; key: number }>()
   const [edit, setEdit] = useState<Edit>()
   const [label, setLabel] = useState('')
   const spans = useMemo(
@@ -170,6 +173,13 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
     } else if (next !== tab) select(null)
     changeTab(next)
   }
+  function takeTerms(terms: LoanTerms) {
+    setSimulate(false)
+    setDecisionTerms({ terms, key: Date.now() })
+    setTab('Decision')
+  }
+  const takeOffer = (p: Preset) =>
+    takeTerms({ principal: p.principal, months: p.months, annual_rate: item.terms.annual_rate })
   function saved(next: Case) {
     setEdit(undefined)
     update(next)
@@ -326,7 +336,13 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                     discrepancies={rule === integrity ? discrepancies : []}
                   >
                     {rule.id === 'POL-002' && result.counter_offer?.needed && (
-                      <CounterOfferCard offer={result.counter_offer} passes={false} load={setSimulate} focus={focus} />
+                      <CounterOfferCard
+                        offer={result.counter_offer}
+                        passes={false}
+                        load={setSimulate}
+                        use={takeOffer}
+                        focus={focus}
+                      />
                     )}
                   </RuleLine>
                 ))}
@@ -441,12 +457,13 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                 })
                 .reverse()}
             {tab === 'Decision' && (
-              <Draft item={item} version={version} spans={spans} saved={update}>
+              <Draft item={item} version={version} spans={spans} saved={update} preset={decisionTerms}>
                 <Checklist items={items} focus={focus} correct={correct} compact draft={result.decision} />
                 <CounterOfferCard
                   offer={result.counter_offer}
                   passes={settled(result)}
                   load={setSimulate}
+                  use={takeOffer}
                   focus={focus}
                 />
               </Draft>
@@ -466,6 +483,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
           item={item}
           preset={typeof simulate === 'object' ? simulate : undefined}
           close={() => setSimulate(false)}
+          use={takeTerms}
         />
       )}
       {edit && <Correct item={item} edit={edit} close={() => setEdit(undefined)} saved={saved} />}
