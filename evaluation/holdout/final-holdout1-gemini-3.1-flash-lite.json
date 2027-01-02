@@ -1,0 +1,646 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "dataset": "data/holdout",
+  "split": "all",
+  "started_utc": "2027-01-02T07:37:53+00:00",
+  "git_commit": "60895108f6a6c9c6b1c2e7e91934d86dc29b6f3f",
+  "git_dirty": false,
+  "truth_sha256": "cec7fbcfe09949f96a1a41d8f01256c0b41a65e20c6cb3163e0b444282f4cd19",
+  "mode": "Text only, no cache or provider fallback. Token counts cover successful responses only.",
+  "estimated_free_tier_cost_inr": 0,
+  "scoring": "All assigned cases count. Missing predictions score zero. Row and field errors are [expected, observed], rows start at 1.",
+  "completed": 21,
+  "failures": 0,
+  "decisions": {
+    "correct": 21,
+    "total": 21,
+    "accuracy": 1.0
+  },
+  "decision_confusion": {
+    "Approve -> Approve": 6,
+    "Refer -> Refer": 7,
+    "Reject -> Reject": 6,
+    "UploadRejected -> UploadRejected": 2
+  },
+  "rule_status": {
+    "correct": 171,
+    "total": 171,
+    "accuracy": 1.0
+  },
+  "issue_presence": {
+    "correct": 21,
+    "total": 21,
+    "accuracy": 1.0
+  },
+  "facts": {
+    "correct": 114,
+    "total": 114,
+    "accuracy": 1.0
+  },
+  "by_field": {
+    "income": {
+      "correct": 19,
+      "total": 19,
+      "accuracy": 1.0
+    },
+    "existing_emi": {
+      "correct": 19,
+      "total": 19,
+      "accuracy": 1.0
+    },
+    "average_balance": {
+      "correct": 19,
+      "total": 19,
+      "accuracy": 1.0
+    },
+    "bounces": {
+      "correct": 19,
+      "total": 19,
+      "accuracy": 1.0
+    },
+    "proposed_emi": {
+      "correct": 19,
+      "total": 19,
+      "accuracy": 1.0
+    },
+    "foir": {
+      "correct": 19,
+      "total": 19,
+      "accuracy": 1.0
+    }
+  },
+  "net_evidence": {
+    "correct": 50,
+    "total": 50,
+    "accuracy": 1.0
+  },
+  "transaction_labels": {
+    "correct": 331,
+    "total": 334,
+    "accuracy": 0.991
+  },
+  "macro_f1_supported_classes": 0.9433,
+  "by_class": {
+    "bounce": {
+      "support": 5,
+      "predicted": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "emi": {
+      "support": 57,
+      "predicted": 57,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "other": {
+      "support": 214,
+      "predicted": 211,
+      "precision": 1.0,
+      "recall": 0.986,
+      "f1": 0.9929
+    },
+    "salary": {
+      "support": 52,
+      "predicted": 52,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "subscription": {
+      "support": 3,
+      "predicted": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "transfer": {
+      "support": 3,
+      "predicted": 6,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667
+    }
+  },
+  "median_inference_ms": 1515,
+  "input_tokens": 9546,
+  "output_tokens": 4748,
+  "cases": {
+    "H01": {
+      "decision": "Approve",
+      "latency_ms": 1969,
+      "input_tokens": 575,
+      "output_tokens": 386,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2059,
+      "expected": "Approve",
+      "wrong_rows": {
+        "5": [
+          "other",
+          "transfer"
+        ],
+        "12": [
+          "other",
+          "transfer"
+        ],
+        "19": [
+          "other",
+          "transfer"
+        ]
+      },
+      "correct_net_lines": 3
+    },
+    "H02": {
+      "decision": "Approve",
+      "latency_ms": 1562,
+      "input_tokens": 630,
+      "output_tokens": 292,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1771,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "H03": {
+      "decision": "Approve",
+      "latency_ms": 2828,
+      "input_tokens": 688,
+      "output_tokens": 298,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2954,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "H04": {
+      "decision": "Refer",
+      "latency_ms": 2593,
+      "input_tokens": 515,
+      "output_tokens": 242,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "fail",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2836,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "H05": {
+      "decision": "Refer",
+      "latency_ms": 1890,
+      "input_tokens": 506,
+      "output_tokens": 241,
+      "attempt_errors": [],
+      "issues": [
+        "Running balance on 2026-11-05 does not reconcile. Expected ₹81,103.50."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2193,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "H06": {
+      "decision": "Reject",
+      "latency_ms": 1672,
+      "input_tokens": 608,
+      "output_tokens": 390,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "fail",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1746,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "H07": {
+      "decision": "Approve",
+      "latency_ms": 2234,
+      "input_tokens": 546,
+      "output_tokens": 249,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2581,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "H08": {
+      "decision": "Reject",
+      "latency_ms": 1515,
+      "input_tokens": 561,
+      "output_tokens": 252,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "fail",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1715,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "H09": {
+      "decision": "Reject",
+      "latency_ms": 1265,
+      "input_tokens": 515,
+      "output_tokens": 231,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "fail",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1349,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "H10": {
+      "decision": "Approve",
+      "latency_ms": 1500,
+      "input_tokens": 515,
+      "output_tokens": 237,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1606,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "H11": {
+      "decision": "Reject",
+      "latency_ms": 1609,
+      "input_tokens": 393,
+      "output_tokens": 215,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "fail",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1686,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "H12": {
+      "decision": "Reject",
+      "latency_ms": 1265,
+      "input_tokens": 346,
+      "output_tokens": 196,
+      "attempt_errors": [],
+      "issues": [
+        "Statements do not cover 2026-10-04 through 2026-12-31, the 90-day return window before the application date."
+      ],
+      "rules": {
+        "POL-001": "fail",
+        "POL-002": "unknown",
+        "POL-003": "unknown",
+        "POL-004": "unknown",
+        "POL-005": "unknown",
+        "POL-006": "fail",
+        "POL-007": "unknown",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1366,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    },
+    "H13": {
+      "decision": "Refer",
+      "latency_ms": 1500,
+      "input_tokens": 470,
+      "output_tokens": 227,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "unknown",
+        "POL-002": "unknown",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "unknown",
+        "POL-006": "fail",
+        "POL-007": "fail",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1572,
+      "expected": "Refer",
+      "correct_net_lines": 2
+    },
+    "H14": {
+      "decision": "Refer",
+      "latency_ms": 1500,
+      "input_tokens": 515,
+      "output_tokens": 234,
+      "attempt_errors": [],
+      "issues": [
+        "Verify scanned gross for 2026-12 against the page.",
+        "Verify scanned deductions for 2026-12 against the page.",
+        "Verify scanned net for 2026-12 against the page."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 2204,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "H15": {
+      "decision": "Approve",
+      "latency_ms": 1375,
+      "input_tokens": 518,
+      "output_tokens": 234,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1462,
+      "expected": "Approve",
+      "correct_net_lines": 3
+    },
+    "H16": {
+      "decision": "Refer",
+      "latency_ms": 1438,
+      "input_tokens": 434,
+      "output_tokens": 232,
+      "attempt_errors": [],
+      "issues": [
+        "salary.pdf, page 1: Missing or ambiguous applicant field.",
+        "salary.pdf, page 2: Missing or ambiguous applicant field.",
+        "salary.pdf, page 3: Missing or ambiguous applicant field."
+      ],
+      "rules": {
+        "POL-001": "unknown",
+        "POL-002": "unknown",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "unknown",
+        "POL-006": "fail",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1517,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "H17": {
+      "decision": "Refer",
+      "latency_ms": 1031,
+      "input_tokens": 265,
+      "output_tokens": 134,
+      "attempt_errors": [],
+      "issues": [
+        "statement.pdf, page 1: Unsupported transaction columns.",
+        "statement.pdf, page 2: Unsupported transaction columns.",
+        "statement.pdf, page 3: Unsupported transaction columns.",
+        "Statements do not cover 2026-10-04 through 2026-12-31, the 90-day return window before the application date."
+      ],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "unknown",
+        "POL-003": "unknown",
+        "POL-004": "unknown",
+        "POL-005": "unknown",
+        "POL-006": "fail",
+        "POL-007": "unknown",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1093,
+      "expected": "Refer",
+      "correct_net_lines": 3
+    },
+    "H18": {
+      "decision": "Refer",
+      "latency_ms": 1718,
+      "input_tokens": 434,
+      "output_tokens": 224,
+      "attempt_errors": [],
+      "issues": [
+        "salary.pdf, page 1: Missing or ambiguous net field.",
+        "salary.pdf, page 2: Missing or ambiguous net field.",
+        "salary.pdf, page 3: Missing or ambiguous net field."
+      ],
+      "rules": {
+        "POL-001": "unknown",
+        "POL-002": "unknown",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "unknown",
+        "POL-006": "fail",
+        "POL-007": "pass",
+        "POL-008": "fail",
+        "POL-009": "pass"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1775,
+      "expected": "Refer",
+      "correct_net_lines": 0
+    },
+    "H19": {
+      "decision": "UploadRejected",
+      "issues": [
+        "statement.pdf: Provide an unencrypted PDF with 1–12 pages."
+      ],
+      "rules": {},
+      "attempt_errors": [],
+      "elapsed_ms": 47,
+      "expected": "UploadRejected",
+      "correct_net_lines": 0
+    },
+    "H20": {
+      "decision": "UploadRejected",
+      "issues": [
+        "statement.pdf is not a PDF file. Only PDF documents are supported."
+      ],
+      "rules": {},
+      "attempt_errors": [],
+      "elapsed_ms": 35,
+      "expected": "UploadRejected",
+      "correct_net_lines": 0
+    },
+    "H21": {
+      "decision": "Reject",
+      "latency_ms": 1188,
+      "input_tokens": 512,
+      "output_tokens": 234,
+      "attempt_errors": [],
+      "issues": [],
+      "rules": {
+        "POL-001": "pass",
+        "POL-002": "pass",
+        "POL-003": "pass",
+        "POL-004": "pass",
+        "POL-005": "pass",
+        "POL-006": "pass",
+        "POL-007": "pass",
+        "POL-008": "pass",
+        "POL-009": "fail"
+      },
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "elapsed_ms": 1270,
+      "expected": "Reject",
+      "correct_net_lines": 3
+    }
+  }
+}
