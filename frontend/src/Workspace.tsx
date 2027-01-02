@@ -107,7 +107,9 @@ function RuleLine({
           {statusLabel[rule.status]}
         </span>
         <div>
-          <small title={HELP.rule}>{rule.id}</small>
+          <small title={rule.id + ' · ' + rule.title + ' ' + rule.threshold + ' · ' + rule.effect + ' rule'}>
+            {rule.id}
+          </small>
           <strong>{rule.title}</strong>
           {rule.status === 'pass' && (
             <small className="rule-observed">

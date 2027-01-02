@@ -40,9 +40,14 @@ test('approving a FOIR reject at the requested terms is an acknowledged, flagged
   await expect(record).toContainText('policy draft at these terms Reject')
   await expect(record).toContainText('Approved although POL-002 fails at the approved terms.')
 
-  await page.getByRole('link', { name: 'Review queue' }).click()
+  // UX2-16: a cold load of the queue (no Workspace styles yet) still styles the badge.
+  await page.goto('/')
+  await page.reload()
   const row = page.getByRole('row').filter({ has: page.getByText('#' + id, { exact: true }) })
   await expect(row.locator('.deviation-badge')).toHaveText('Deviation')
+  const background = await row.locator('.deviation-badge').evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(background).not.toBe('rgba(0, 0, 0, 0)')
+  expect(background).not.toBe('transparent')
   expect(errors).toEqual([])
 })
 

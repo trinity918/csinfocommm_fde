@@ -224,11 +224,13 @@ export default function Upload({
             <ul className="requirements" aria-label="Required documents">
               <li>
                 Bank statements for{' '}
-                <strong>{months || 'the 3 full months before the application date'}</strong>, and the{' '}
+                <strong>{months || 'the 3 full months before the application date'}</strong>
+                {current ? ', the ' : ' and the '}
                 {months ? 'three matching salary slips' : 'matching salary slips'}
                 {current && (
                   <>
-                    , and a statement from <strong>{current}</strong> for the returned-payment window
+                    , and a statement {current.includes('through') ? 'from' : 'for'} <strong>{current}</strong> for the
+                    returned-payment window
                   </>
                 )}
                 . Missing months are flagged and send the draft to Refer.

@@ -223,10 +223,6 @@
   color: #1b2a28;
   font-weight: 600;
 }
-.badge.deviation-badge {
-  background: var(--alert);
-  color: white;
-}
 .decision-record p.deviation-line {
   color: var(--alert);
 }

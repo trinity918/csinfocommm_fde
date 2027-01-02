@@ -270,6 +270,12 @@ main {
 }
 .filters {
   padding-bottom: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.filters select {
+  width: auto;
+  flex: none;
 }
 input:not([type='checkbox']),
 select,
@@ -373,6 +379,12 @@ tbody tr:hover {
   color: var(--amber);
   font-weight: 600;
   letter-spacing: 0;
+  white-space: nowrap;
+}
+/* Used by the queue and the case record, so it lives in the shared sheet. */
+.badge.deviation-badge {
+  background: var(--alert);
+  color: white;
 }
 .who .scenario {
   letter-spacing: 0;

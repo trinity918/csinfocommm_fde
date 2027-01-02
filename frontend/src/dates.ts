@@ -27,10 +27,12 @@ export function requiredMonths(applicationDate: string) {
 
 // The return window runs to the application date, so when it is after the
 // 1st, the current month's statement from the 1st to the day before is
-// needed too: "1 Oct through 14 Oct 2026". Empty on the 1st.
+// needed too: "1 Oct through 14 Oct 2026", or "1 Oct 2026" on the 2nd.
+// Empty on the 1st.
 export function currentMonthStatement(applicationDate: string) {
   const date = parts(applicationDate)
   if (!date || date.day === 1) return ''
   const name = MONTHS[date.month - 1]
+  if (date.day === 2) return '1 ' + name + ' ' + date.year
   return '1 ' + name + ' through ' + (date.day - 1) + ' ' + name + ' ' + date.year
 }

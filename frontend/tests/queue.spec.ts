@@ -27,7 +27,7 @@ test('duplicate applications are flagged and the queue filters work', async ({ p
   const second = decodeURIComponent(page.url().split('/cases/')[1]).slice(0, 8)
   await page.goto('/')
   const row = page.getByRole('row').filter({ has: page.getByText('#' + second, { exact: true }) })
-  await expect(row.locator('.duplicate')).toContainText('Possible duplicate of #' + first)
+  await expect(row.locator('.duplicate')).toHaveText('Possible duplicate · #' + first)
 
   const status = page.getByLabel('Filter officer decision')
   await status.selectOption('duplicate')

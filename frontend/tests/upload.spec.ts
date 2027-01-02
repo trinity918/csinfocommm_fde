@@ -7,7 +7,7 @@ test('the upload form lists the required documents for the application date', as
   const needs = page.getByRole('list', { name: 'Required documents' })
   await expect(needs).toContainText('the 3 full months before the application date')
   await page.getByLabel('Application date').fill('2026-10-01')
-  await expect(needs).toContainText('Bank statements for Jul, Aug and Sep 2026, and the three matching salary slips.')
+  await expect(needs).toContainText('Bank statements for Jul, Aug and Sep 2026 and the three matching salary slips.')
   await page.getByLabel('Application date').fill('2027-02-15')
   await expect(needs).toContainText('Nov 2026, Dec 2026 and Jan 2027')
   await expect(needs).toContainText('SYNTHETIC SAMPLE')
@@ -43,8 +43,13 @@ test('a mid-month application asks for the current month statement', async ({ pa
   await expect(page.getByText('salary.pdf', { exact: true })).toBeVisible()
   await page.getByLabel('Application date').fill('2026-10-15')
   await expect(page.getByRole('list', { name: 'Required documents' })).toContainText(
-    'and a statement from 1 Oct through 14 Oct 2026 for the returned-payment window',
+    'Bank statements for Jul, Aug and Sep 2026, the three matching salary slips, and a statement from 1 Oct through 14 Oct 2026 for the returned-payment window.',
   )
+  await page.getByLabel('Application date').fill('2026-10-02')
+  await expect(page.getByRole('list', { name: 'Required documents' })).toContainText(
+    'and a statement for 1 Oct 2026 for the returned-payment window.',
+  )
+  await page.getByLabel('Application date').fill('2026-10-15')
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Analyse case' }).click()
   await expect(page.locator('.verdict .decision')).toHaveText('Refer', { timeout: 135_000 })

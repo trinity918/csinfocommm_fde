@@ -185,7 +185,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                           className="duplicate"
                           title="Same applicant name and loan terms, or an identical uploaded PDF"
                         >
-                          Possible duplicate of {item.duplicates.map((d) => '#' + d.slice(0, 8)).join(', ')}
+                          Possible duplicate · {item.duplicates.map((d) => '#' + d.slice(0, 8)).join(', ')}
                         </small>
                       )}
                     </td>
