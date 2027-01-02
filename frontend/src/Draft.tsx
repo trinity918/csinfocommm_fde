@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Printer } from 'lucide-react'
-import DecisionPanel, { title } from './DecisionPanel'
+import DecisionPanel, { revisedApproval, title } from './DecisionPanel'
+import { describeTerms } from './Sanction'
 import './decision.css'
 import { missingSummaries } from './review'
-import { type Case, type LoanTerms, type Span, type Version, fieldName, money, prettyDate, prettyTime, readable, valueOf } from './api'
+import { type Case, type LoanTerms, type Officer, type Span, type Version, fieldName, money, prettyDate, prettyTime, readable, valueOf } from './api'
 
 const line = (span: Span) => span.id.split(':').at(-1)?.replace(/^l/, '') ?? '?'
 
@@ -36,6 +37,47 @@ function sourceRefs(item: Case, spans: Map<string, Span>, ids: string[]) {
     .join(' · ')
 }
 
+const OFFICER_LINE = /^A credit officer must review the evidence and make the final decision\.$/
+
+// The recorded decision as plain lines, shared by the text export and print.
+export function signoffRows(d: Officer): [string, string][] {
+  const rows: [string, string][] = [['Officer', d.officer]]
+  let decision = title(d.final_decision)
+  if (d.override)
+    decision +=
+      ' (overrides the policy draft ' +
+      title(d.approved_decision ?? d.draft_decision) +
+      (d.approved_decision ? ' at the approved terms)' : ')')
+  else if (revisedApproval(d)) decision += ' (at revised terms; requested terms drafted ' + title(d.draft_decision) + ')'
+  rows.push(['Decision', decision])
+  if (d.approved_principal != null && d.approved_months != null && d.approved_rate != null)
+    rows.push([
+      'Approved terms',
+      describeTerms({ principal: d.approved_principal, months: d.approved_months, annual_rate: d.approved_rate }) +
+        (d.approved_emi != null ? ' · EMI ' + money(d.approved_emi) : '') +
+        (d.approved_foir != null
+          ? ' · FOIR ' + (d.approved_foir_display ?? d.approved_foir.toFixed(2) + '%')
+          : '') +
+        (d.approved_decision ? ' · policy draft at these terms ' + title(d.approved_decision) : ''),
+    ])
+  if (d.final_decision === 'approve' && d.deviation != null) {
+    const rules = d.deviation_rules ?? []
+    rows.push([
+      'Policy deviation',
+      d.deviation
+        ? 'yes, ' +
+          rules.join(', ') +
+          (rules.length === 1 ? ' fails' : ' fail') +
+          ' at the approved terms (acknowledged; not independently approved)'
+        : 'none',
+    ])
+  }
+  rows.push(['Rationale', d.rationale])
+  if (d.integrity_override_reason) rows.push(['Integrity override', d.integrity_override_reason])
+  rows.push(['Recorded', prettyTime(d.recorded_at) + ' · version ' + d.revision])
+  return rows
+}
+
 export default function Draft({
   item,
   version,
@@ -64,6 +106,11 @@ export default function Draft({
     '% p.a. · Applied ' +
     prettyDate(item.terms.application_date)
   const facts = Object.entries(result.facts)
+  // Once decided, the engine's "an officer must decide" line no longer applies.
+  const note = readable(result.note)
+    .split('\n')
+    .filter((l) => !(decided && OFFICER_LINE.test(l)))
+    .join('\n')
   const missing = missingSummaries(result)
   const data = [
     decided
@@ -73,7 +120,8 @@ export default function Draft({
     terms,
     'Policy ' + result.policy_version + ' · Labels by ' + version.provider + ' ' + version.model + ' · Generated ' + generated,
     '',
-    readable(result.note),
+    decided ? 'SYSTEM DRAFT (FOR REFERENCE)' : 'SYSTEM DRAFT',
+    note,
     '',
     'FIGURES',
     ...facts.map(([k, f]) => fieldName(k) + ': ' + valueOf(f) + ' · ' + readable(f.formula) + (f.sources.length ? ' · Sources: ' + refs(f.sources) : '')),
@@ -91,10 +139,14 @@ export default function Draft({
     ...(missing.length || result.issues.length ? [] : ['None']),
     '',
     'OFFICER SIGN-OFF',
-    'Officer name: ______________________',
-    'Decision: [ ] Approve  [ ] Refer  [ ] Reject',
-    'Rationale: _________________________',
-    'Signature and date: ________________',
+    ...(decided
+      ? [...signoffRows(decided).map(([k, v]) => k + ': ' + v), 'Signature: on the printed note']
+      : [
+          'Officer name: ______________________',
+          'Decision: [ ] Approve  [ ] Refer  [ ] Reject',
+          'Rationale: _________________________',
+          'Signature and date: ________________',
+        ]),
   ].join('\n')
   return (
     <section className={'draft' + (decided ? ' decided' : '')}>
@@ -102,12 +154,23 @@ export default function Draft({
         <strong>CreditLens · {decided ? 'Decision note' : 'Draft decision note'}</strong>
         <span>
           {decided
-            ? 'Officer decision recorded · ' + title(decided.final_decision)
+            ? 'Officer decision: ' +
+              title(decided.final_decision) +
+              ' · ' +
+              decided.officer +
+              ' · ' +
+              prettyTime(decided.recorded_at) +
+              ' · version ' +
+              decided.revision +
+              (decided.deviation ? ' · POLICY DEVIATION' : '')
             : 'Not a credit decision until an officer decides'}
         </span>
       </div>
-      <h2>Draft decision note</h2>
-      <p className="system-label">System draft · generated by CreditLens from the documents and policy</p>
+      <h2>{decided ? 'Decision note' : 'Draft decision note'}</h2>
+      <p className="system-label">
+        {decided ? 'System draft (for reference)' : 'System draft'} · generated by CreditLens from the documents and
+        policy
+      </p>
       <small>
         {item.name} · #{item.id.slice(0, 8)} · Version {version.number} · Policy {result.policy_version}
       </small>
@@ -138,7 +201,7 @@ export default function Draft({
         </div>
       </dl>
       <div className="screen-only">{children}</div>
-      <p>{readable(result.note)}</p>
+      <p className="system-note">{note}</p>
       {result.issues.length + missing.length > 0 && (
         <ul>
           {missing.map((m) => (
@@ -201,30 +264,22 @@ export default function Draft({
             ))}
           </tbody>
         </table>
+        <p className="print-legend">
+          Sources name the file, page and line. Line numbers count printed text lines from the top of each page.
+        </p>
       </section>
       <section className="print-only signoff">
         <h3>Officer sign-off</h3>
         {decided ? (
           <div className="sign-grid">
-            <span>Officer</span>
-            <span>{decided.officer}</span>
-            <span>Decision</span>
-            <span>
-              {title(decided.final_decision)}
-              {decided.override && ' (overrides draft ' + title(decided.draft_decision) + ')'}
-            </span>
-            <span>Recorded</span>
-            <span>
-              {prettyTime(decided.recorded_at)} · revision {decided.revision}
-            </span>
-            <span>Rationale</span>
-            <span>{decided.rationale}</span>
-            {decided.integrity_override_reason && (
-              <>
-                <span>Integrity override</span>
-                <span>{decided.integrity_override_reason}</span>
-              </>
-            )}
+            {signoffRows(decided).map(([k, v]) => (
+              <Fragment key={k}>
+                <span>{k}</span>
+                <span className={k === 'Policy deviation' && decided.deviation ? 'deviation-print' : undefined}>
+                  {v}
+                </span>
+              </Fragment>
+            ))}
             <span>Signature</span>
             <span className="blank" />
           </div>

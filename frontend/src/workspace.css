@@ -736,6 +736,17 @@ details[open] summary > svg:last-child {
     text-transform: capitalize;
     font-weight: 700;
   }
+  .draft .print-legend {
+    margin-top: 4pt;
+    font-size: 8pt;
+    color: #333;
+  }
+  .sign-grid .deviation-print {
+    font-weight: 700;
+  }
+  tbody tr:hover {
+    background: none;
+  }
   .signoff {
     break-inside: avoid;
     margin-top: 14pt;
