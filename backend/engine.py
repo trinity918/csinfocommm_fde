@@ -572,6 +572,24 @@ def _collect(documents, periods, labels, name, since, as_of):
     return evidence
 
 
+def missing_documents(documents, periods):
+    """Each required (kind, month) pair that no supplied document contains.
+
+    Display-only. A present but unusable document is an issue, not missing.
+    """
+    present = {
+        (record.get("kind"), record.get("month"))
+        for doc in documents
+        for record in doc.get("records", [])
+    }
+    return [
+        {"kind": kind, "month": month}
+        for kind in ("statement", "slip")
+        for month in periods
+        if (kind, month) not in present
+    ]
+
+
 def _fact(value, unit, formula, sources=()):
     return {
         "value": float(_round(value)) if isinstance(value, Decimal) else value,
@@ -676,6 +694,7 @@ def assess(
     core_uncertain = any(d.isoformat()[:7] in periods for d in ev.unresolved)
     average = sum(period_days) / len(period_days) if full else None
     complete_months = len(ev.slips.keys() & ev.salaries.keys())
+    missing = missing_documents(documents, periods)
 
     # A partial bank file cannot establish zero obligations or zero returns.
     # A recurring mandate debit not labelled emi may be a hidden loan EMI.
@@ -845,7 +864,8 @@ def assess(
             policy,
             "POL-006",
             complete_months == needed,
-            f"{complete_months} complete months",
+            f"Statements {len(ev.salaries)} of {needed} · salary slips "
+            f"{len(ev.slips)} of {needed}",
             f"{needed} complete months",
             f"Statements and payslips for {', '.join(periods)}.",
             refs["coverage"],
@@ -906,6 +926,9 @@ def assess(
         "issues_detail": issues_detail,
         "note": note,
         # Additive: computed after the decision and never feeds back into it.
+        # Required documents with no record at all. POL-006 already fails for
+        # them; this list only tells the officer what to request.
+        "missing_documents": missing,
         "counter_offer": counter_offer(
             income, existing, terms["principal"], rate, months, cap,
             (low, high), rules, ratio_refs,

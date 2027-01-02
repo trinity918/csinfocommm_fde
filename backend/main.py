@@ -421,8 +421,15 @@ def create_app(folder=None, router=None, password=None):
                 "decision"
             ),
             sa.func.json_array_length(data, "$.versions[#-1].result.issues").label(
-                "open_items"
+                "issues"
             ),
+            # Absent on versions stored before missing documents were listed.
+            sa.func.coalesce(
+                sa.func.json_array_length(
+                    data, "$.versions[#-1].result.missing_documents"
+                ),
+                0,
+            ).label("missing_documents"),
         ).order_by(sa.desc("created_at"), cases.c.id)
         with db.connect() as conn:
             items = [dict(row) for row in conn.execute(query).mappings()]
@@ -431,6 +438,7 @@ def create_app(folder=None, router=None, password=None):
             for row in decision_rows(conn):
                 grouped.setdefault(row["case_id"], []).append(row)
         for item in items:
+            item["open_items"] = item.pop("issues") + item["missing_documents"]
             item["scenario"] = SCENARIOS.get(item["name"])
             item.update(
                 decision_status(grouped.get(item["id"], []), revisions[item["id"]])
@@ -604,16 +612,17 @@ def create_app(folder=None, router=None, password=None):
                 f"Explain in at least 20 characters and three words why the draft "
                 f"{result['decision']} becomes {decision.final_decision}.",
             )
-        issues = result.get("issues", [])
+        # Missing required documents are open items for approval too.
+        issues = result.get("issues", []) + result.get("missing_documents", [])
         integrity = decision.integrity_override_reason or None
         if decision.final_decision == "approve" and issues:
             if not integrity or not meaningful(integrity, 20):
                 count = len(issues)
                 raise HTTPException(
                     422,
-                    f"{count} unresolved issue{'' if count == 1 else 's'} or unconfirmed "
-                    "scans remain. Resolve them, or give an integrity override reason "
-                    "of at least 20 characters to approve.",
+                    f"{count} open item{'' if count == 1 else 's'} (unresolved issues, "
+                    "unconfirmed scans or missing documents) remain. Resolve them, or give "
+                    "an integrity override reason of at least 20 characters to approve.",
                 )
         elif decision.final_decision != "approve" or not issues:
             integrity = None
