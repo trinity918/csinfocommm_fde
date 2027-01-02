@@ -16,6 +16,8 @@ import { openCount } from './review'
 import { type Sanctioned, type TermsChoice, SanctionTerms, choiceFor, describeTerms, deviations } from './Sanction'
 
 const CHOICES: OfficerDecision[] = ['approve', 'refer', 'reject']
+const VERIFY =
+  'Refer for document verification: figures do not reconcile. Obtain the original documents from the bank or employer.'
 export const title = (d: string) => d[0].toUpperCase() + d.slice(1)
 const KEY = 'creditlens.officer'
 
@@ -79,7 +81,7 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
           </span>
         )}
         {record.deviation && <span className="badge deviation-badge">Deviation</span>}
-        {record.integrity_override_reason && <span className="badge alert-badge">Integrity override</span>}
+        {record.integrity_override_reason && <span className="badge alert-badge">Approved with open items</span>}
         {superseded && <span className="badge muted-badge">Superseded by a later version</span>}
       </div>
       <p className="record-meta">
@@ -117,7 +119,7 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
       </p>
       {record.integrity_override_reason && (
         <p>
-          <strong>Integrity override.</strong> {record.integrity_override_reason}
+          <strong>Reason for approving with open items.</strong> {record.integrity_override_reason}
         </p>
       )}
     </div>
@@ -168,6 +170,9 @@ export default function DecisionPanel({
 
   const approving = choice === 'approve'
   const needsIntegrity = approving && open > 0
+  const inconsistent = (version.result.issues_detail ?? []).some((d) =>
+    ['balance', 'arithmetic', 'period'].includes(d.kind),
+  )
   // An override differs from the policy draft at the decided terms: the
   // approved terms for an approval (as the server checks), else the request.
   const termsDraft = sanctioned.check?.decision.toLowerCase() as OfficerDecision | undefined
@@ -188,7 +193,7 @@ export default function DecisionPanel({
       `Overriding the draft needs a rationale of at least 20 characters and three different words.`,
     needsIntegrity &&
       !meaningful(integrity, 20) &&
-      'Approving with open items needs an integrity override reason of at least 20 characters and three words.',
+      'Approving with open items needs a reason of at least 20 characters and three words.',
   ].filter((p): p is string => !!p)
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -300,15 +305,24 @@ export default function DecisionPanel({
               placeholder="What you checked and why you reached this decision"
             />
           </label>
+          {choice === 'refer' && inconsistent && !rationale && (
+            <button type="button" className="link chip" onClick={() => setRationale(VERIFY)}>
+              Use: {VERIFY}
+            </button>
+          )}
           {needsIntegrity && (
-            <div className="integrity">
+            <div className={'integrity' + (inconsistent ? ' inconsistent' : '')}>
               <p className="note">
                 <ShieldAlert size={15} />
-                {plural(open, 'open item')} {open === 1 ? 'remains' : 'remain'} in the checklist. Resolve{' '}
-                {open === 1 ? 'it' : 'them'} first, or record why approval is still justified.
+                <span>
+                  {plural(open, 'open item')} {open === 1 ? 'remains' : 'remain'} in the checklist. Resolve{' '}
+                  {open === 1 ? 'it' : 'them'} first, or record why approval is still justified.
+                  {inconsistent &&
+                    ' This file has figures that do not reconcile (possible document inconsistency), so approving relies on documents that may have been altered.'}
+                </span>
               </p>
               <label>
-                Integrity override reason
+                Reason for approving with open items
                 <textarea
                   value={integrity}
                   onChange={(e) => setIntegrity(e.target.value)}

@@ -137,3 +137,34 @@ which is immutable for that assessment version.
   this version has no second approver.
 - **Open items.** Approving while unresolved issues, unconfirmed scans or
   missing documents remain also needs a separate reason.
+
+## Worked arithmetic and near-limit flags (display only)
+
+Each figure shows its formula with the numbers substituted, produced by the
+engine from the same Decimals it uses to decide, for example
+"100 × (₹8,500.00 + ₹14,122.04) ÷ ₹68,000.00 = 33.27%; limit 50%".
+
+A passing rule is marked **Near limit** when its observed value is within 5%
+of the limit, measured relative to the limit, or exactly at the limit for
+counts and tenure:
+
+| Rule | Near limit when it passes and |
+|---|---|
+| POL-001 net income (min) | income ≤ 1.05 × minimum |
+| POL-002 FOIR (max) | FOIR ≥ 0.95 × cap (47.5% under a 50% cap) |
+| POL-003 returned payments (max count) | count = maximum, when the maximum is above 0 |
+| POL-004 average balance (min) | average ≤ 1.05 × minimum |
+| POL-005 payslip and credit variance (max) | variance ≥ 0.95 × tolerance |
+| POL-009 tenure (range) | tenure equals the minimum or the maximum |
+
+The flag is display-only. It never changes a rule status, the draft or the
+decision rules above; it only tells the officer where a small change in the
+evidence would flip the outcome.
+
+## Possible document inconsistency
+
+Balances that do not reconcile, slip totals that do not add up and statement
+periods or dates that do not line up are shown as "Possible document
+inconsistency", separate from routine review items. They are a reason to
+obtain the original document from the bank or employer, not a finding of
+fraud. They remain POL-008 issues, so the draft is unchanged.

@@ -65,5 +65,5 @@ test('an unreadable statement is flagged as unreadable, not missing', async ({ p
   await expect(row).toContainText('Request a statement in a standard format, or check the upload.')
   await expect(row.locator('p[title]')).toHaveAttribute('title', 'Unsupported transaction columns.')
   // The header still counts the three page issues, as the queue does.
-  await expect(checklist.locator('.spread small')).toHaveText('4 open items')
+  await expect(checklist.locator('.spread small')).toHaveText('1 open item · 3 unreadable pages')
 })

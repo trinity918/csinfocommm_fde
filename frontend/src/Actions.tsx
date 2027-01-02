@@ -12,9 +12,9 @@ import {
   fieldName,
   valueOf,
   readable,
-  money,
   plural,
   prettyDate,
+  signed,
 } from './api'
 import { TermsFields } from './Upload'
 import CounterOfferCard, { type Preset, settled } from './CounterOffer'
@@ -304,7 +304,7 @@ export function Correct({
                       }}
                     />
                     <span>
-                      {prettyDate(m.date)} · {m.description} · {money(m.amount)}
+                      {prettyDate(m.date)} · {m.description} · {signed(m.amount)}
                       <small> · currently {current}</small>
                     </span>
                   </label>

@@ -90,6 +90,7 @@ export default function Why({
   load: (preset: Preset) => void
 }) {
   const blockers = result.rules.filter((r) => r.status !== 'pass')
+  const near = result.rules.filter((r) => r.borderline)
   if (!blockers.length)
     return (
       <section className="why why-approve" aria-labelledby="why-title">
@@ -98,6 +99,12 @@ export default function Why({
           All {result.rules.length} checks passed under policy {result.policy_version}. The officer still makes the
           final decision.
         </p>
+        {!!near.length && (
+          <p className="why-near">
+            Near the limit:{' '}
+            {near.map((r) => r.title + ' ' + readable(r.observed) + ' (' + r.threshold + ')').join('; ')}.
+          </p>
+        )}
       </section>
     )
   // A verified Reject rule decides the draft; list those first.

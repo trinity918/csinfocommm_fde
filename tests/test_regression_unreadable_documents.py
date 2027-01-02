@@ -125,3 +125,27 @@ def test_legacy_fallback_counts_only_pages_without_a_record():
         doc.pop("unread")
     unreadable = assess(docs, {}, terms)["unreadable_documents"]
     assert [u["page"] for u in unreadable] == [1, 2, 3]
+
+
+def test_queue_reports_unreadable_pages_separately(tmp_path):
+    """UX2-11: the queue can show "1 open item · 3 unreadable pages"."""
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from backend.inference import Provider, Router
+    from backend.main import create_app
+    from tests.e2e_server import provider
+
+    router = Router([Provider("groq", "stand-in", "x")], httpx.MockTransport(provider({})))
+    client = TestClient(create_app(tmp_path, router, ""))
+    folder = HOLDOUT / "H17"
+    terms = json.loads((folder / "terms.json").read_text())
+    response = client.post(
+        "/api/cases",
+        data={**terms, "synthetic": "true"},
+        files=[("files", (n, (folder / n).read_bytes(), "application/pdf")) for n in ("statement.pdf", "salary.pdf")],
+    )
+    assert response.status_code == 201, response.text
+    [item] = client.get("/api/cases").json()
+    assert item["unreadable_documents"] == 3 and item["missing_documents"] == 0
+    assert item["open_items"] == len(response.json()["versions"][0]["result"]["issues"])

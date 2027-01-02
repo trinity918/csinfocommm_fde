@@ -6,6 +6,9 @@ import { Decision, Tabs, panelProps } from './shared'
 import { approvedTermsNote } from './DecisionPanel'
 
 type Sort = 'name' | 'amount' | 'tenor' | 'date'
+// Open items other than missing documents and unreadable pages, as the checklist counts them.
+const rowsOpen = (c: CasePreview) =>
+  (c.open_items ?? 0) - (c.missing_documents ?? 0) - (c.unreadable_documents ?? 0)
 type QueueProps = { cases: CasePreview[]; samples: Sample[]; start: (sample: Sample | null) => void }
 export default function Queue({ cases, samples, start }: QueueProps) {
   const [showSamples, setShowSamples] = useState(!cases.length && !!samples.length)
@@ -190,10 +193,13 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                         {isCase && item.open_items !== undefined && (
                           <span className="open-count">
                             {/* open_items counts issues plus missing documents. */}
-                            {item.open_items - (item.missing_documents ?? 0) > 0 && (
-                              <span className="badge provisional">
-                                {plural(item.open_items - (item.missing_documents ?? 0), 'open item')}
-                              </span>
+                            {rowsOpen(item) > 0 && (
+                              <span className="badge provisional">{plural(rowsOpen(item), 'open item')}</span>
+                            )}
+                            {!!item.unreadable_documents && (
+                              <small className="missing-docs">
+                                {plural(item.unreadable_documents, 'unreadable page')}
+                              </small>
                             )}
                             {!!item.missing_documents && (
                               <small className="missing-docs">

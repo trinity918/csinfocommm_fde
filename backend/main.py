@@ -179,6 +179,7 @@ FIELD_RULES = {
     "officer": "Enter the officer name (2 to 100 characters).",
     "reason": "Give a review reason of 3 to 500 characters.",
     "policy_version": "Policy version must be 1.0 or 2.0.",
+    "row_ids": "Select between 1 and 24 transactions.",
 }
 
 
@@ -584,6 +585,12 @@ def create_app(folder=None, router=None, password=None):
                 ),
                 0,
             ).label("missing_documents"),
+            sa.func.coalesce(
+                sa.func.json_array_length(
+                    data, "$.versions[#-1].result.unreadable_documents"
+                ),
+                0,
+            ).label("unreadable_documents"),
         ).order_by(sa.desc("created_at"), cases.c.id)
         with db.connect() as conn:
             items = [dict(row) for row in conn.execute(query).mappings()]
@@ -790,8 +797,8 @@ def create_app(folder=None, router=None, password=None):
                     f"{count} open item{'' if count == 1 else 's'} (unresolved issues, "
                     "unconfirmed scans or missing documents) "
                     f"{'remains' if count == 1 else 'remain'}. Resolve "
-                    f"{'it' if count == 1 else 'them'}, or give an integrity override "
-                    "reason of at least 20 characters to approve.",
+                    f"{'it' if count == 1 else 'them'}, or give a reason for approving with "
+                    "open items of at least 20 characters and three words.",
                 )
         elif decision.final_decision != "approve" or not issues:
             integrity = None

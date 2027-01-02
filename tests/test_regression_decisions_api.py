@@ -122,7 +122,8 @@ def test_approval_with_open_issues_needs_integrity_override(client, samples):
     assert result["decision"] == "Refer" and result["issues"]
     rationale = "Balance difference explained by the bank's corrected statement."
     blocked = decide(client, case, final_decision="approve", rationale=rationale)
-    assert blocked.status_code == 422 and "integrity override" in blocked.json()["detail"]
+    assert blocked.status_code == 422
+    assert "reason for approving with open items" in blocked.json()["detail"]
     allowed = decide(
         client,
         case,

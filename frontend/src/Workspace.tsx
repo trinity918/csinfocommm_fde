@@ -23,6 +23,7 @@ import {
   prettyDate,
   prettyTime,
   readable,
+  signed,
   valueOf,
 } from './api'
 import { Decision, Tabs, panelProps } from './shared'
@@ -64,6 +65,15 @@ function changeSummary(item: Case, revision: number, c: Correction, before: Reco
   return ids.length > 1 ? plural(ids.length, 'transaction') + ': ' + change : change
 }
 
+export const NearLimit = () => (
+  <span
+    className="badge muted-badge near-limit"
+    title="Passes, but within 5% of the limit (or exactly at it, for counts and tenure). Display only; it does not change the decision."
+  >
+    Near limit
+  </span>
+)
+
 const statusLabel = { pass: 'Pass', fail: 'Fail', unknown: 'Needs evidence' } as const
 
 function RuleLine({
@@ -88,7 +98,13 @@ function RuleLine({
         <div>
           <small>{rule.id}</small>
           <strong>{rule.title}</strong>
+          {rule.status === 'pass' && (
+            <small className="rule-observed">
+              {readable(rule.observed)} ({rule.threshold})
+            </small>
+          )}
         </div>
+        {rule.borderline && <NearLimit />}
         <ChevronDown size={16} />
       </summary>
       <div className="detail">
@@ -305,6 +321,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                       </summary>
                       <div className="detail">
                         <p>{fact.formula}</p>
+                        {fact.working && <p className="working">{readable(fact.working)}</p>}
                         {tentative && (
                           <p className="tiny warn">
                             At least one source behind this figure has an open item in the checklist above.
@@ -394,7 +411,12 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                               </span>
                             )}
                           </span>
-                          <strong>{money(row.amount)}</strong>
+                          <span className="amounts">
+                            <strong>{signed(row.amount)}</strong>
+                            <small className={flag?.discrepancy ? 'balance-mismatch' : undefined}>
+                              Balance {signed(row.balance)}
+                            </small>
+                          </span>
                         </button>
                         <button
                           className="icon"

@@ -75,7 +75,7 @@ export function signoffRows(d: Officer): [string, string][] {
     ])
   }
   rows.push(['Rationale', d.rationale])
-  if (d.integrity_override_reason) rows.push(['Integrity override', d.integrity_override_reason])
+  if (d.integrity_override_reason) rows.push(['Reason for approving with open items', d.integrity_override_reason])
   rows.push(['Recorded', prettyTime(d.recorded_at) + ' · version ' + d.revision])
   return rows
 }
@@ -234,6 +234,7 @@ export default function Draft({
                 <td>{valueOf(fact)}</td>
                 <td>
                   {readable(fact.formula)}
+                  {fact.working && <small>{readable(fact.working)}</small>}
                   {!!fact.sources.length && <small> Sources: {refs(fact.sources)}</small>}
                 </td>
               </tr>

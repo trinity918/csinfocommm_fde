@@ -94,3 +94,12 @@ def test_malformed_json_gets_a_plain_message(client):
     )
     assert response.status_code == 422
     assert response.json()["detail"] == "The request body is not valid JSON."
+
+
+def test_row_id_count_message_is_readable(client):
+    case = upload(client, "C01")
+    path = f"/api/cases/{case['id']}/corrections"
+    for ids in ([], [f"x{n}" for n in range(25)]):
+        response = client.post(path, json={"version": 1, "row_ids": ids, "label": "emi", "reason": "Loan debits"})
+        assert response.status_code == 422
+        assert response.json()["detail"] == "Select between 1 and 24 transactions."

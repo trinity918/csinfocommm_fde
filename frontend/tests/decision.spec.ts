@@ -28,7 +28,7 @@ test('officer decides, a correction supersedes it, and an override needs a ratio
   const panel = page.locator('.decision-panel')
   await expect(panel.locator('label.choice', { hasText: 'Approve' })).toContainText('System draft')
   await panel.getByRole('radio', { name: /Approve/ }).check()
-  await expect(panel.getByLabel('Integrity override reason')).toHaveCount(0)
+  await expect(panel.getByLabel('Reason for approving with open items')).toHaveCount(0)
   await panel.getByLabel('Officer name').fill('Asha Officer')
   await panel.getByLabel('Rationale').fill('Income, EMI and balances match the statements.')
   await panel.getByRole('button', { name: 'Record decision' }).click()
@@ -68,11 +68,11 @@ test('officer decides, a correction supersedes it, and an override needs a ratio
   await page.goto(caseUrl)
   await openDraft(page)
   await panel.getByRole('radio', { name: /Approve/ }).check()
-  await expect(panel.getByLabel('Integrity override reason')).toBeVisible()
+  await expect(panel.getByLabel('Reason for approving with open items')).toBeVisible()
 
   // 4. Overriding the draft with a thin rationale is blocked, then succeeds.
   await panel.getByRole('radio', { name: /Reject/ }).check()
-  await expect(panel.getByLabel('Integrity override reason')).toHaveCount(0)
+  await expect(panel.getByLabel('Reason for approving with open items')).toHaveCount(0)
   await expect(panel.getByRole('status')).toContainText('overriding the policy draft')
   await panel.getByLabel('Officer name').fill('Asha Officer')
   await panel.getByLabel('Rationale').fill('No loan')

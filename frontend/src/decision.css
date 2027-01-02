@@ -79,6 +79,17 @@
   border-radius: 8px;
   background: var(--warm);
 }
+.integrity.inconsistent {
+  background: #fcece8;
+}
+.integrity.inconsistent .note {
+  color: var(--alert);
+}
+.decision-panel .chip {
+  justify-self: start;
+  font-size: 12px;
+  text-align: left;
+}
 .decision-panel .alert {
   margin-bottom: 10px;
 }

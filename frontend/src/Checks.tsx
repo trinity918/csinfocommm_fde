@@ -1,4 +1,4 @@
-import { FileSearch, PencilLine, ScanLine, CircleCheck } from 'lucide-react'
+import { FileSearch, PencilLine, ScanLine, CircleCheck, ShieldAlert } from 'lucide-react'
 import { money, plural, prettyDate, readable } from './api'
 import type { Discrepancy, OpenItem } from './review'
 
@@ -35,12 +35,14 @@ export function DiscrepancyCard({ d, view }: { d: Discrepancy; view?: () => void
   )
 }
 
-// "1 open item · 3 documents missing": rows to act on, then missing documents.
+// "1 open item · 3 unreadable pages · 3 documents missing", matching the queue.
 export function checklistCount(items: OpenItem[]) {
   const missing = items.reduce((n, i) => n + (i.kind === 'missing' ? (i.count ?? 1) : 0), 0)
-  const rows = items.reduce((n, i) => n + (i.kind === 'missing' ? 0 : (i.count ?? 1)), 0)
+  const unreadable = items.reduce((n, i) => n + (i.tag === 'Unreadable' ? (i.count ?? 1) : 0), 0)
+  const rows = items.filter((i) => i.kind !== 'missing' && i.tag !== 'Unreadable').length
   return [
     rows ? plural(rows, 'open item') : '',
+    unreadable ? plural(unreadable, 'unreadable page') : '',
     missing ? plural(missing, 'document') + ' missing' : '',
   ]
     .filter(Boolean)
@@ -77,8 +79,14 @@ export function Checklist({ items, focus, correct, compact = false, draft }: Pro
       </div>
       <ol>
         {items.map((item) => (
-          <li key={item.key} className={item.kind === 'missing' ? 'missing' : undefined}>
-            <span className="kind">{item.tag}</span>
+          <li
+            key={item.key}
+            className={item.kind === 'missing' ? 'missing' : item.inconsistency ? 'inconsistency' : undefined}
+          >
+            <span className="kind">
+              {item.inconsistency && <ShieldAlert size={13} aria-hidden="true" />}
+              {item.tag}
+            </span>
             <div>
               <p title={item.title}>
                 {item.kind === 'missing' ? <strong>{item.text}</strong> : readable(item.text)}

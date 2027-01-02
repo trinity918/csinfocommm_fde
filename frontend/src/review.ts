@@ -1,7 +1,18 @@
 // Display-side review state derived from the saved assessment. Nothing here
 // changes a decision: the backend engine owns every policy outcome. These
 // helpers only explain the engine's findings next to the evidence.
-import { type Assessment, type Case, type Doc, type Fact, type IssueDetail, type Rule, type Span, type Version, prettyMonth } from './api'
+import {
+  type Assessment,
+  type Case,
+  type Doc,
+  type Fact,
+  type IssueDetail,
+  type Rule,
+  type Span,
+  type Version,
+  money,
+  prettyMonth,
+} from './api'
 
 type DocRecord = Doc['records'][number]
 export type Discrepancy = {
@@ -26,16 +37,18 @@ export type OpenItem = {
   count?: number
   // Raw engine wording behind a rephrased item, shown as a tooltip.
   title?: string
+  // Figures or periods that do not reconcile: possibly an altered document.
+  inconsistency?: boolean
 }
 const TAGS: Record<IssueDetail['kind'], string> = {
   injection: 'Text',
   scan: 'Scan',
-  balance: 'Balance',
+  balance: 'Inconsistency',
   classification: 'Label',
   name: 'Name',
   coverage: 'Coverage',
-  period: 'Period',
-  arithmetic: 'Slip',
+  period: 'Inconsistency',
+  arithmetic: 'Inconsistency',
   other: 'Check',
 }
 
@@ -147,8 +160,49 @@ function detailItems(details: IssueDetail[], pending: Set<string>): OpenItem[] {
         delta: (p - e) / 100,
       }
     }
-    return { key, text: d.message, kind, tag: TAGS[d.kind] ?? 'Check', sources, discrepancy }
+    const inconsistency = d.kind in INCONSISTENT
+    return {
+      key,
+      text: d.message,
+      kind,
+      tag: TAGS[d.kind] ?? 'Check',
+      sources,
+      discrepancy,
+      inconsistency,
+      detail: inconsistency ? INCONSISTENT[d.kind as keyof typeof INCONSISTENT] : undefined,
+    }
   })
+}
+
+// Guidance for figures that do not reconcile. A mismatch is a reason to check
+// the original, not a finding of fraud.
+const INCONSISTENT = {
+  balance:
+    'Possible document inconsistency: a printed balance that differs from the recomputed one can mean the statement was edited. It is not proof of fraud. Obtain the original statement from the bank, or a fresh copy, before relying on this month.',
+  arithmetic:
+    'Possible document inconsistency: slip figures that do not add up can mean the slip was edited. It is not proof of fraud. Obtain the original slip from the employer before relying on it.',
+  period:
+    'Possible document inconsistency: dates or periods that do not line up can mean a document was altered or the wrong one was supplied. It is not proof of fraud. Obtain the original statement for the stated period.',
+} as const
+
+// "All 3 flagged balances in Aug 2026 are off by the same +₹500.00": one
+// changed entry shifts every later printed balance by the same amount.
+function sameDelta(items: OpenItem[]) {
+  const groups = new Map<string, OpenItem[]>()
+  for (const i of items)
+    if (i.discrepancy?.date) {
+      const key = i.discrepancy.date.slice(0, 7) + '|' + i.discrepancy.delta
+      groups.set(key, [...(groups.get(key) ?? []), i])
+    }
+  for (const [key, group] of groups) {
+    if (group.length < 2) continue
+    const [month, delta] = key.split('|')
+    const amount = Number(delta)
+    const note =
+      ' All ' + group.length + ' flagged balances in ' + prettyMonth(month) + ' are off by the same ' +
+      (amount > 0 ? '+' : '−') + money(Math.abs(amount)) + ', which is consistent with one changed entry.'
+    for (const i of group) i.detail = (i.detail ?? '') + note
+  }
 }
 
 // Older stored assessments have only message strings. Match their known
@@ -279,6 +333,7 @@ export function openItems(item: Case, version: Version, pending: Set<string>): O
     count: m.count,
   }))
   items.push(...(details ? detailItems(details, pending) : legacyItems(item, version, pending)))
+  sameDelta(items)
   // Page read warnings that match required documents become one row per file.
   const byFile = new Map<string, { entries: Unreadable[]; warnings: OpenItem[] }>()
   for (const entry of version.result.unreadable_documents ?? []) {

@@ -42,7 +42,14 @@ export type ScanCorrection = {
   revision: number
   created_at: string
 }
-export type Fact = { value: number | null; unit: 'INR' | '%' | 'count'; formula: string; sources: string[] }
+export type Fact = {
+  value: number | null
+  unit: 'INR' | '%' | 'count'
+  formula: string
+  sources: string[]
+  // The formula with the numbers substituted (absent on older stored cases).
+  working?: string | null
+}
 export type Rule = {
   id: string
   title: string
@@ -52,6 +59,8 @@ export type Rule = {
   threshold: string
   reason: string
   sources: string[]
+  // A pass close to its limit. Display only (absent on older stored cases).
+  borderline?: boolean
 }
 export type Assessment = {
   decision: 'Approve' | 'Refer' | 'Reject'
@@ -163,6 +172,8 @@ export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> &
   // Optional until the backend queue projection provides it. Includes missing documents.
   open_items?: number
   missing_documents?: number
+  // Issues that are unreadable pages of required documents (part of open_items).
+  unreadable_documents?: number
 }
 export type Health = { status: string; providers: string[]; version?: string }
 
@@ -217,6 +228,8 @@ const inr = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 2,
 })
 export const money = (amount: number) => inr.format(amount)
+// Signed amount with a true minus sign: −₹8,500.00.
+export const signed = (amount: number) => (amount < 0 ? '−' : '') + inr.format(Math.abs(amount))
 export const valueOf = (fact: Fact) =>
   fact.value === null
     ? 'Unknown'

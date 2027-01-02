@@ -16,6 +16,10 @@ test('a balance discrepancy shows printed, recomputed and difference with the li
   const checklist = page.getByRole('region', { name: 'Before you decide' })
   const card = checklist.locator('.discrepancy')
   await expect(card).toHaveCount(1)
+  // C-4: framed as a possible document inconsistency, not a routine check.
+  const row = checklist.locator('li.inconsistency')
+  await expect(row.locator('.kind')).toHaveText('Inconsistency')
+  await expect(row).toContainText('It is not proof of fraud. Obtain the original statement from the bank')
   await expect(card).toContainText('05 Aug 2026')
   await expect(card.locator('dd').nth(0)).toHaveText('₹57,900.00')
   await expect(card.locator('dd').nth(1)).toHaveText('₹57,400.00')
@@ -35,5 +39,9 @@ test('a balance discrepancy shows printed, recomputed and difference with the li
   await expect(flagged).toHaveCount(1)
   await expect(flagged).toContainText('05 Aug 2026')
   await expect(flagged).toContainText('Balance printed ₹57,900.00, recomputed ₹57,400.00')
+  // C-14: running balance with a true minus sign on debits.
+  await expect(flagged.locator('.balance-mismatch')).toHaveText('Balance ₹57,900.00')
+  await expect(page.locator('.transaction').first().locator('.amounts')).toContainText('Balance')
+  await expect(page.locator('.transaction .amounts strong', { hasText: '−₹' }).first()).toBeVisible()
   expect(errors).toEqual([])
 })

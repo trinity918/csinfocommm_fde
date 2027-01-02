@@ -674,11 +674,36 @@ def _display(number, unit="INR"):
     return f"{_round(_number(number))}%"
 
 
+def _inr(number):
+    """Rupees with Indian digit grouping, e.g. ₹2,20,000.00."""
+    value = _round(_number(number))
+    whole, paise = f"{abs(value):.2f}".split(".")
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        whole = ",".join([head, *groups, tail]) if head else ",".join([*groups, tail])
+    return ("−" if value < 0 else "") + f"₹{whole}.{paise}"
+
+
 def _threshold_display(number, threshold, unit):
     if number is not None and number != threshold and _round(number) == threshold:
         # Avoid showing a rounded equality for a strict threshold violation.
         return ("> " if number > threshold else "< ") + _display(threshold, unit)
     return _display(number, unit)
+
+
+def _mismatch_working(ev, mismatch):
+    month, net = max(
+        ev.slips.items(), key=lambda item: abs(sum(ev.salaries[item[0]]) - item[1]) / item[1]
+    )
+    credits = sum(ev.salaries[month], ZERO)
+    return (
+        f"Largest in {month}: |{_inr(credits)} − {_inr(net)}| ÷ {_inr(net)} × 100 = "
+        f"{_round(mismatch)}%"
+    )
 
 
 def _finding(policy, key, passed, observed, threshold, reason, refs):
@@ -983,6 +1008,60 @@ def assess(
                 f"Would fail at {rule['observed']}, but an open issue disputes "
                 "its inputs. Resolve the issue to confirm."
             )
+    # Display only, after every status is final: the numbers substituted into
+    # each formula, and passes close to their limit (docs/policy.md).
+    working = {
+        "income": income is not None and (
+            "Median of "
+            + ", ".join(f"{_inr(net)} ({month})" for month, net in sorted(ev.slips.items()))
+            + f" = {_inr(income)}"
+        ),
+        "existing_emi": existing is not None and (
+            (
+                "No recurring EMI debits"
+                if not patterns[0]
+                else "EMI debits of " + " + ".join(_inr(a) for a in patterns[0])
+            )
+            + f", the same in {', '.join(periods)} = {_inr(existing)} a month"
+        ),
+        "average_balance": average is not None and (
+            f"{_inr(sum(period_days))} (sum of {len(period_days)} daily closing balances) "
+            f"÷ {len(period_days)} days = {_inr(average)}"
+        ),
+        "bounces": bounces is not None and (
+            f"{bounces} distinct day{'' if bounces == 1 else 's'} with a returned payment "
+            f"from {since} through {through}"
+        ),
+        "proposed_emi": (
+            f"{_inr(terms['principal'])} ÷ {months} months = {_inr(proposed)}"
+            if not _number(rate)
+            else f"{_inr(terms['principal'])} × r ÷ (1 − (1 + r)^−{months}), where r = "
+            f"{_number(rate).normalize():f}% ÷ 12 = {(_number(rate) / 12).quantize(Decimal('0.0001')).normalize():f}% "
+            f"a month; EMI = {_inr(proposed)}"
+        ),
+        "foir": foir is not None and (
+            f"100 × ({_inr(existing)} + {_inr(proposed)}) ÷ {_inr(income)} = "
+            f"{_threshold_display(foir, cap, '%')}; limit {cap}%"
+        ),
+        "eligible_principal": limit is not None and (
+            f"({cap}% × {_inr(income)} − {_inr(existing)}) = "
+            f"{_inr(max(ZERO, _number(income) * cap / 100 - existing))} a month × annuity "
+            f"factor {_factor(rate, months):.4f} = {_inr(limit)}, rounded down"
+        ),
+        "mismatch_pct": mismatch is not None and _mismatch_working(ev, mismatch),
+    }
+    for key, text in working.items():
+        facts[key]["working"] = text or None
+    borderline = {
+        "POL-001": income is not None and income <= _number(min_pay) * Decimal("1.05"),
+        "POL-002": foir is not None and foir >= _number(cap) * Decimal("0.95"),
+        "POL-003": bounces is not None and max_returns > 0 and bounces == max_returns,
+        "POL-004": average is not None and average <= _number(min_balance) * Decimal("1.05"),
+        "POL-005": mismatch is not None and mismatch >= _number(tolerance) * Decimal("0.95"),
+        "POL-009": months in (low, high),
+    }
+    for rule in rules:
+        rule["borderline"] = bool(rule["status"] == "pass" and borderline.get(rule["id"]))
     decision, note = _outcome(rules, facts, policy_version)
     return {
         "decision": decision,

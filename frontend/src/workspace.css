@@ -115,7 +115,7 @@
 }
 .checklist .kind {
   flex: none;
-  width: 96px;
+  width: 116px;
   font-size: 11px;
   font-weight: 650;
   text-transform: uppercase;
@@ -189,8 +189,50 @@
   margin: 0 -14px;
   padding-inline: 14px;
 }
-.checklist li.missing .kind {
+.checklist li.missing .kind,
+.checklist li.inconsistency .kind {
   color: var(--alert);
+}
+.checklist .kind {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 3px;
+}
+.checklist .kind svg {
+  flex: none;
+  margin-top: 1px;
+}
+.fact .working {
+  font-variant-numeric: tabular-nums;
+  color: #1b2a28;
+}
+.rule-observed {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.near-limit {
+  flex: none;
+}
+.why-near {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--amber);
+}
+.transaction .amounts {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  flex: none;
+}
+.transaction .amounts small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.transaction .amounts small.balance-mismatch {
+  color: var(--alert);
+  font-weight: 600;
 }
 .checklist li .tiny {
   margin-top: 2px;
@@ -662,9 +704,13 @@ details[open] summary > svg:last-child {
     box-shadow: none;
     overflow: visible;
   }
-  .case-header > .spread,
   .print-only {
     display: block;
+  }
+  /* The print header and sign-off carry the case and the decision. */
+  .case-header,
+  .draft .decision-record {
+    display: none;
   }
   .draft:not(.decided)::before {
     content: 'DRAFT';
