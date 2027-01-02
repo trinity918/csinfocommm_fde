@@ -60,26 +60,50 @@ function latestDate() {
 }
 
 function validate(files: File[]) {
-  if (!files.length) return 'Add a statement and supporting salary documents.'
+  if (!files.length) return 'Add the bank statements and salary slips.'
   if (files.length > 6) return 'Select up to 6 files.'
-  if (files.some((f) => !f.name.toLowerCase().endsWith('.pdf') || !f.size))
-    return 'Only non-empty PDFs are supported.'
-  if (files.some((f) => f.size > 5_000_000)) return 'Each PDF must be 5 MB or smaller.'
+  const other = files.find((f) => !f.name.toLowerCase().endsWith('.pdf'))
+  if (other) return "'" + other.name + "' is not a PDF. Only PDF files can be uploaded."
+  const empty = files.find((f) => !f.size)
+  if (empty) return "'" + empty.name + "' is empty. Attach the complete PDF."
+  const large = files.find((f) => f.size > 5_000_000)
+  if (large) return "'" + large.name + "' is larger than 5 MB. Each PDF must be 5 MB or smaller."
   if (files.reduce((total, f) => total + f.size, 0) > 15_000_000)
     return 'The combined file size must be 15 MB or smaller.'
   return ''
+}
+
+// Both policy versions need the three full calendar months before the
+// application date (POL-006), with a statement and a salary slip for each.
+const EVIDENCE_MONTHS = 3
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+export function requiredMonths(applicationDate: string) {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(applicationDate)
+  if (!match) return ''
+  const index = Number(match[1]) * 12 + Number(match[2]) - 1
+  const months = Array.from({ length: EVIDENCE_MONTHS }, (_, k) => index - EVIDENCE_MONTHS + k)
+  const years = new Set(months.map((m) => Math.floor(m / 12)))
+  const name = (m: number) => MONTHS[m % 12] + (years.size > 1 ? ' ' + Math.floor(m / 12) : '')
+  const names = months.map(name)
+  return names.slice(0, -1).join(', ') + ' and ' + names.at(-1) + (years.size > 1 ? '' : ' ' + [...years][0])
 }
 
 export default function Upload({
   sample,
   close,
   open,
+  offline = false,
 }: {
   sample: Sample | null
   close: () => void
   open: (item: Case) => void
+  // No AI provider is configured or reachable, so analysis will fail.
+  offline?: boolean
 }) {
   const [files, setFiles] = useState<File[]>([])
+  const [applied, setApplied] = useState(sample?.terms.application_date ?? '')
+  const months = requiredMonths(applied)
   const [loading, setLoading] = useState(!!sample)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -135,6 +159,12 @@ export default function Upload({
   return (
     <Modal title={sample ? 'Review sample ' + sample.id : 'New application'} close={close} busy={busy}>
       <form onSubmit={submit}>
+        {offline && (
+          <p className="outage" role="status">
+            Automatic reading is unavailable right now, so analysis will fail until it is restored. Existing
+            applications can still be reviewed and decided.
+          </p>
+        )}
         <fieldset disabled={busy}>
           <div className="pair">
             <label>
@@ -157,16 +187,25 @@ export default function Upload({
                 min="1901-01-01"
                 max={latestDate()}
                 defaultValue={sample?.terms.application_date}
+                onChange={(e) => setApplied(e.target.value)}
               />
             </label>
           </div>
           <TermsFields terms={sample?.terms} />
           <div>
             <h3>Bank statements and salary slips</h3>
-            <p className="tiny">
-              Each page must say <strong>SYNTHETIC SAMPLE</strong>. Up to 6 PDFs, 12 pages and 5 MB each. 15
-              MB total.
-            </p>
+            <ul className="requirements" aria-label="Required documents">
+              <li>
+                Bank statements for{' '}
+                <strong>{months || 'the 3 full months before the application date'}</strong>, and the{' '}
+                {months ? 'three matching salary slips' : 'matching salary slips'}. Missing months are flagged and
+                send the draft to Refer.
+              </li>
+              <li>
+                Every page must show <strong>SYNTHETIC SAMPLE</strong>.
+              </li>
+              <li>PDF only. Up to 6 files, 12 pages and 5 MB each, 15 MB in total.</li>
+            </ul>
             {loading ? (
               <Loading>Loading sample files…</Loading>
             ) : (
@@ -188,6 +227,11 @@ export default function Upload({
                   </button>
                 </div>
               ))
+            )}
+            {!loading && files.length === 1 && (
+              <p className="tiny upload-warn">
+                Only one file is attached. Most applications need both bank statements and salary slips.
+              </p>
             )}
             {!loading && files.length < 6 && (
               <button

@@ -65,6 +65,15 @@ function changeSummary(item: Case, revision: number, c: Correction, before: Reco
   return ids.length > 1 ? plural(ids.length, 'transaction') + ': ' + change : change
 }
 
+// The rule each figure is checked against, for the Overview near-limit chip.
+const RULE_OF: Record<string, string> = {
+  income: 'POL-001',
+  foir: 'POL-002',
+  bounces: 'POL-003',
+  average_balance: 'POL-004',
+  mismatch_pct: 'POL-005',
+}
+
 export const NearLimit = () => (
   <span
     className="badge muted-badge near-limit"
@@ -316,6 +325,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                       <summary>
                         <span>{fieldName(key)}</span>
                         {tentative && <span className="badge provisional">Provisional</span>}
+                        {result.rules.some((r) => r.id === RULE_OF[key] && r.borderline) && <NearLimit />}
                         <strong className={fact.value === null ? 'unknown-value' : ''}>{valueOf(fact)}</strong>
                         <ChevronDown size={15} />
                       </summary>

@@ -674,10 +674,10 @@ def _display(number, unit="INR"):
     return f"{_round(_number(number))}%"
 
 
-def _inr(number):
+def _inr(number, places=2):
     """Rupees with Indian digit grouping, e.g. ₹2,20,000.00."""
-    value = _round(_number(number))
-    whole, paise = f"{abs(value):.2f}".split(".")
+    value = _number(number).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    whole, paise = f"{abs(value):.{places}f}".split(".")
     if len(whole) > 3:
         head, tail = whole[:-3], whole[-3:]
         groups = []
@@ -693,6 +693,35 @@ def _threshold_display(number, threshold, unit):
         # Avoid showing a rounded equality for a strict threshold violation.
         return ("> " if number > threshold else "< ") + _display(threshold, unit)
     return _display(number, unit)
+
+
+def _foir_working(foir, cap, existing, proposed, income):
+    """Two decimals, or four when two would round onto the cap."""
+    shown = f"{_round(foir)}%"
+    if _round(foir) == _number(cap) and foir != _number(cap):
+        side = "above" if foir > _number(cap) else "below"
+        shown = f"{foir.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)}% ({side} the {cap}% limit)"
+    return (
+        f"100 × ({_inr(existing)} + {_inr(proposed)}) ÷ {_inr(income)} = {shown}; "
+        f"limit {cap}%"
+    )
+
+
+def _ceiling_working(income, existing, cap, rate, months, limit):
+    """The floored budget and the unrounded product the engine rounds down."""
+    budget = max(ZERO, _number(income) * _number(cap) / 100 - _money(existing)).quantize(
+        PAISE, rounding=ROUND_DOWN
+    )
+    factor = _factor(rate, months)
+    with localcontext() as context:
+        context.prec = 50
+        product = budget * factor
+    return (
+        f"({cap}% × {_inr(income)} − {_inr(existing)}) = {_inr(budget)} a month, rounded "
+        f"down; {_inr(budget)} × annuity factor {factor.quantize(Decimal('0.000001'), rounding=ROUND_DOWN)}… "
+        f"= {_inr(product.quantize(Decimal('0.0001'), rounding=ROUND_DOWN), 4)} → rounded down "
+        f"{_inr(limit)}"
+    )
 
 
 def _mismatch_working(ev, mismatch):
@@ -1039,15 +1068,9 @@ def assess(
             f"{_number(rate).normalize():f}% ÷ 12 = {(_number(rate) / 12).quantize(Decimal('0.0001')).normalize():f}% "
             f"a month; EMI = {_inr(proposed)}"
         ),
-        "foir": foir is not None and (
-            f"100 × ({_inr(existing)} + {_inr(proposed)}) ÷ {_inr(income)} = "
-            f"{_threshold_display(foir, cap, '%')}; limit {cap}%"
-        ),
-        "eligible_principal": limit is not None and (
-            f"({cap}% × {_inr(income)} − {_inr(existing)}) = "
-            f"{_inr(max(ZERO, _number(income) * cap / 100 - existing))} a month × annuity "
-            f"factor {_factor(rate, months):.4f} = {_inr(limit)}, rounded down"
-        ),
+        "foir": foir is not None and _foir_working(foir, cap, existing, proposed, income),
+        "eligible_principal": limit is not None
+        and _ceiling_working(income, existing, cap, rate, months, limit),
         "mismatch_pct": mismatch is not None and _mismatch_working(ev, mismatch),
     }
     for key, text in working.items():

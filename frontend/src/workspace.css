@@ -1024,3 +1024,25 @@ dialog .match input {
 dialog .match small {
   color: var(--muted);
 }
+.field-checks {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.field-checks legend {
+  font-weight: 600;
+  font-size: 12px;
+  margin-bottom: 4px;
+  padding: 0;
+}
+.field-checks small {
+  color: var(--muted);
+}
+.low-confidence,
+.field-checks small.low-confidence {
+  color: var(--amber);
+  font-weight: 600;
+  font-size: 12px;
+}

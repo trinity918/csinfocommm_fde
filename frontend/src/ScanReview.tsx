@@ -40,18 +40,37 @@ function scannedValue(item: Case, id: string, field?: 'amount' | 'balance') {
 
 export type Mode = { kind: 'verify'; ids: string[] } | { kind: 'correct'; id: string }
 
+// OCR below this confidence gets an explicit "read carefully" prompt.
+export const LOW_CONFIDENCE = 0.85
+const FIELD = { gross: 'Gross', deductions: 'Deductions', net: 'Net pay', opening: 'Opening balance', closing: 'Closing balance' }
+
+function spanOf(item: Case, id: string) {
+  return item.documents.flatMap((d) => d.spans).find((s) => s.id === id)
+}
+
+// "Net pay", "Gross" … for a scanned source, else the transaction wording.
+function fieldLabel(item: Case, id: string) {
+  for (const record of item.documents.flatMap((d) => d.records))
+    for (const name of AMOUNTS) if (record.sources[name] === id) return FIELD[name]
+  return 'Transaction line'
+}
+
 export function ReviewForm({
   item,
   mode,
   cancel,
   saved,
+  show,
 }: {
   item: Case
   mode: Mode
   cancel: () => void
   saved: (c: Case) => void
+  // Moves the page highlight to one source while it is being checked.
+  show?: (id: string) => void
 }) {
   const [confirmed, setConfirmed] = useState(false)
+  const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [reason, setReason] = useState('')
   const [amount, setAmount] = useState('')
   const [field, setField] = useState<'amount' | 'balance' | ''>('')
@@ -62,7 +81,11 @@ export function ReviewForm({
   const many = mode.kind === 'verify' && mode.ids.length > 1
   const ready =
     reason.trim().length >= 5 &&
-    (mode.kind === 'verify' ? confirmed : Number.isFinite(value) && (!target?.row || !!field))
+    (mode.kind === 'verify'
+      ? many
+        ? mode.ids.every((id) => ticked.has(id))
+        : confirmed
+      : Number.isFinite(value) && (!target?.row || !!field))
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!ready || busy) return
@@ -97,13 +120,53 @@ export function ReviewForm({
       aria-label={mode.kind === 'verify' ? 'Verify scanned amount' : 'Correct scanned amount'}
     >
       <fieldset disabled={busy}>
-        {mode.kind === 'verify' ? (
-          <label className="consent">
-            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} required />
-            {many
-              ? `I compared all ${mode.ids.length} scanned amounts on this slip with the page and confirm that they match.`
-              : 'I compared the highlighted amount on the scan with the text above and confirm that they match.'}
-          </label>
+        {mode.kind === 'verify' && many ? (
+          <fieldset className="field-checks">
+            <legend>Tick each amount after comparing it with the highlighted scan</legend>
+            {mode.ids.map((id) => {
+              const span = spanOf(item, id)
+              const read = scannedValue(item, id).value
+              return (
+                <label key={id} className="consent">
+                  <input
+                    type="checkbox"
+                    checked={ticked.has(id)}
+                    onFocus={() => show?.(id)}
+                    onChange={(e) => {
+                      const next = new Set(ticked)
+                      if (e.target.checked) next.add(id)
+                      else next.delete(id)
+                      setTicked(next)
+                      show?.(id)
+                    }}
+                  />
+                  <span>
+                    {fieldLabel(item, id)} {read != null ? money(read) : ''} matches the scan
+                    {span && <small> · “{span.text}”</small>}
+                    {span && span.confidence < LOW_CONFIDENCE && (
+                      <small className="low-confidence">
+                        {' '}
+                        · Low OCR confidence ({Math.round(span.confidence * 100)}%). Read this amount carefully.
+                      </small>
+                    )}
+                  </span>
+                </label>
+              )
+            })}
+            <small className="tiny">
+              {ticked.size} of {mode.ids.length} checked. Saving needs every amount ticked.
+            </small>
+          </fieldset>
+        ) : mode.kind === 'verify' ? (
+          <>
+            {(spanOf(item, mode.ids[0])?.confidence ?? 1) < LOW_CONFIDENCE && (
+              <p className="low-confidence">Low OCR confidence. Read this amount carefully.</p>
+            )}
+            <label className="consent">
+              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} required />
+              I compared the highlighted amount on the scan with the text above and confirm that they match.
+            </label>
+          </>
         ) : (
           <>
             {target?.row && (

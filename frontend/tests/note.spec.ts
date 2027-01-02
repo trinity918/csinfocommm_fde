@@ -38,6 +38,10 @@ test('the printed note and text export reflect the recorded decision', async ({ 
   expect(text).toMatch(/Recorded: \d{2} \w{3} \d{4}, \d{2}:\d{2} · version 1/)
 
   await page.emulateMedia({ media: 'print' })
+  // UX2-12: the sign-off carries the decision, so the on-screen card and the
+  // case header are not printed.
+  await expect(page.locator('.draft .decision-record')).toBeHidden()
+  await expect(page.locator('.case-header')).toBeHidden()
   await expect(page.locator('.print-head')).toContainText('Decision note')
   await expect(page.locator('.print-head')).not.toContainText('Draft')
   await expect(page.locator('.print-head')).toContainText('Officer decision: Approve · Note Officer')

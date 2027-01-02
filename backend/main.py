@@ -168,6 +168,12 @@ class Decision(BaseModel):
     deviation_acknowledged: bool = False
 
 
+READING_UNAVAILABLE = (
+    "Automatic reading is unavailable right now (the AI service is out of quota or "
+    "not responding). Nothing was saved. Try again in a few minutes, or ask your "
+    "administrator to check the service."
+)
+
 FIELD_RULES = {
     "principal": "Loan amount must be more than 0 and at most 10,000,000,000.",
     "annual_rate": "Annual interest rate must be between 0 and 100%.",
@@ -698,7 +704,9 @@ def create_app(folder=None, router=None, password=None):
                 analyses.append(time.monotonic())
             outcome = analyze(router, docs, images, terms)
         except Unavailable as e:
-            raise HTTPException(503, str(e)) from e
+            # Provider names, quotas and configuration stay in the server log.
+            logging.getLogger("creditlens").warning("Inference unavailable: %s", e)
+            raise HTTPException(503, READING_UNAVAILABLE) from e
         except ValueError as e:
             raise HTTPException(422, str(e).splitlines()[0]) from e
         finally:

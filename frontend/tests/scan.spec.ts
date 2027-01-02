@@ -18,8 +18,19 @@ test('verify a whole scanned slip at once, then correct a misread amount', async
   await expect(panel.locator('.slip-check')).toContainText('= net ₹58,000.00')
   await panel.getByRole('button', { name: 'Verify all 3 fields on this slip' }).click()
   const form = panel.getByRole('form', { name: 'Verify scanned amount' })
-  await form.getByRole('checkbox').check()
+  // C-10: each amount is ticked on its own; Save waits for all three.
   await form.getByLabel('Review reason').fill('All three pay lines match the September scan.')
+  const boxes = form.getByRole('checkbox')
+  await expect(boxes).toHaveCount(3)
+  await expect(form).toContainText('Gross ₹62,000.00 matches the scan')
+  await expect(form).toContainText('Net pay ₹58,000.00 matches the scan')
+  await boxes.nth(0).check()
+  await boxes.nth(1).check()
+  await expect(form.getByRole('button', { name: 'Save and recalculate' })).toBeDisabled()
+  // Ticking a field moves the page highlight to it.
+  await boxes.nth(2).check()
+  await expect(panel.locator('.excerpt > p').first()).toContainText('58,000')
+  await expect(form).toContainText('3 of 3 checked')
   await form.getByRole('button', { name: 'Save and recalculate' }).click()
   await expect(page.locator('.verdict .decision')).toHaveText('Approve')
   // One revision for the whole slip.

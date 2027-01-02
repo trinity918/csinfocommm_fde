@@ -65,3 +65,29 @@ def test_borderline_passes_are_flagged_and_failures_are_not():
 def test_tenure_at_the_policy_limit_is_borderline(months, expected):
     rules = {r["id"]: r for r in gold("C01", months=months)["rules"]}
     assert rules["POL-009"]["borderline"] is expected
+
+
+@pytest.mark.parametrize("sample", [s for s in GOLD if s != "C12"])
+def test_ceiling_can_be_re_derived_from_its_working(sample):
+    """QA2-12: the shown budget is the floored one, and flooring the shown
+    product gives the shown ceiling."""
+    import re
+    from decimal import ROUND_DOWN, Decimal
+
+    fact = gold(sample)["facts"]["eligible_principal"]
+    if fact["value"] is None:
+        pytest.skip("no ceiling")
+    amounts = [Decimal(a.replace(",", "")) for a in re.findall(r"₹([\d,]+\.\d+)", fact["working"])]
+    income, existing, budget, budget_again, product, ceiling = amounts
+    assert budget == budget_again
+    cap = 50
+    assert budget == max(Decimal(0), income * cap / 100 - existing).quantize(Decimal("0.01"), ROUND_DOWN)
+    assert product.quantize(Decimal("0.01"), ROUND_DOWN) == ceiling == Decimal(str(fact["value"]))
+
+
+def test_foir_working_never_prints_a_comparison_sign():
+    """QA2-13: at the cap the working shows four decimals instead of "= >"."""
+    offer = gold("C02")["counter_offer"]["max_principal"]
+    foir = gold("C02", principal=offer["principal"] + 1)["facts"]["foir"]["working"]
+    assert "= >" not in foir and "= <" not in foir
+    assert "(above the 50% limit)" in foir

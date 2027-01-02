@@ -31,6 +31,9 @@ test('a pass at the FOIR cap is marked near the limit without changing the draft
   await expect(page.getByRole('region', { name: 'Why Approve' })).toContainText(
     'Near the limit: Fixed obligations ratio 50.00% (≤ 50%).',
   )
+  // Shown on the first screen too, on the figure the rule checks.
+  await expect(page.locator('details.fact', { hasText: 'FOIR' }).locator('.near-limit')).toHaveText('Near limit')
+  await expect(page.locator('details.fact .near-limit')).toHaveCount(1)
   await page.getByRole('tab', { name: 'Policy', exact: true }).click()
   await expect(page.locator('.finding', { hasText: 'POL-002' }).locator('.near-limit')).toHaveText('Near limit')
 })

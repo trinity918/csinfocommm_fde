@@ -39,7 +39,9 @@ def read_files(files):
                             "SYNTHETIC SAMPLE" in s["text"].upper() for s in spans
                         ):
                             raise ValueError(
-                                "Every page must visibly say SYNTHETIC SAMPLE. Check scan quality and OCR availability."
+                                f"{name}, page {page.number + 1} does not show the "
+                                "SYNTHETIC SAMPLE marker, or the scan is too faint to "
+                                "read. Only synthetic sample documents can be analysed."
                             )
                         # Only send individual scanned pay field crops, never a full page.
                         allowed = {
@@ -64,7 +66,8 @@ def read_files(files):
                 raise ValueError("Could not read the PDF.") from e
     if not any(d["records"] for d in docs):
         raise ValueError(
-            "No supported statement or salary slip found. Check the sample layout."
+            "No bank statement or salary slip could be read from these files. Check "
+            "that they are the applicant's statements and salary slips in PDF form."
         )
     return docs, images
 

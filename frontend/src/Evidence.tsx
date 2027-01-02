@@ -147,7 +147,13 @@ export default function Evidence({ item, selection, select, saved, pending }: Pr
   const slipPending = slip
     ? PAY.map((f) => slip.sources[f]).filter((id): id is string => !!id && pending.has(id))
     : []
-  useEffect(() => setMode(undefined), [active?.id, item])
+  // A new assessment ends any open form. Moving between the fields being
+  // verified together keeps it; moving elsewhere closes it.
+  useEffect(() => setMode(undefined), [item])
+  useEffect(
+    () => setMode((m) => (m?.kind === 'verify' && active && m.ids.includes(active.id) ? m : undefined)),
+    [active?.id],
+  )
   const doc = item.documents.find((d) => d.doc_id === (active?.doc_id ?? browse.doc))!
   const page = active?.page ?? browse.page
   const url = '/api/cases/' + item.id + '/documents/' + encodeURIComponent(doc.doc_id)
@@ -273,7 +279,21 @@ export default function Evidence({ item, selection, select, saved, pending }: Pr
               {!mode && (
                 <div className="inline scan-actions">
                   {slipPending.length > 1 && (
-                    <button className="link" onClick={() => setMode({ kind: 'verify', ids: slipPending })}>
+                    <button
+                      className="link secondary-action"
+                      onClick={() => {
+                        // Step through exactly the fields being verified.
+                        const spans = slipPending
+                          .map((id) => item.documents.flatMap((d) => d.spans).find((s) => s.id === id))
+                          .filter((s): s is Span => !!s)
+                        setMode({ kind: 'verify', ids: slipPending })
+                        select({
+                          title: 'Verify scanned slip',
+                          spans,
+                          index: Math.max(0, spans.findIndex((s) => s.id === active.id)),
+                        })
+                      }}
+                    >
                       <CheckCheck size={15} />
                       Verify all {slipPending.length} fields on this slip
                     </button>
@@ -291,6 +311,10 @@ export default function Evidence({ item, selection, select, saved, pending }: Pr
                   mode={mode}
                   cancel={() => setMode(undefined)}
                   saved={saved}
+                  show={(id) => {
+                    const index = selection.spans.findIndex((s) => s.id === id)
+                    if (index >= 0 && index !== selection.index) select({ ...selection, index })
+                  }}
                 />
               )}
             </>
