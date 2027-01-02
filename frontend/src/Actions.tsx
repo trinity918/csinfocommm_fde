@@ -13,7 +13,7 @@ import {
   readable,
 } from './api'
 import { TermsFields } from './Upload'
-import CounterOfferCard, { type Preset } from './CounterOffer'
+import CounterOfferCard, { type Preset, settled } from './CounterOffer'
 import { Alert, Decision, Modal } from './shared'
 
 export function Difference({
@@ -149,7 +149,7 @@ export function Simulate({ item, close, preset }: { item: Case; close: () => voi
               <Difference before={base} after={result} simulation />
               <CounterOfferCard
                 offer={result.counter_offer}
-                passes={result.rules.some((r) => r.id === 'POL-002' && r.status === 'pass')}
+                passes={settled(result)}
               />
             </div>
           )}

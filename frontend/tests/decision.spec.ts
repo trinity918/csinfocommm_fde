@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // The officer's decision is recorded against one revision. A later correction
 // supersedes it, and overriding the draft needs a real rationale.
 async function openDraft(page: Page) {
-  await page.getByRole('tab', { name: 'Draft', exact: true }).click()
+  await page.getByRole('tab', { name: 'Decision', exact: true }).click()
   await expect(page.getByRole('heading', { name: /Officer decision/ })).toBeVisible()
 }
 

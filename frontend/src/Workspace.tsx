@@ -29,15 +29,16 @@ import Evidence, { type EvidenceSelection, type FocusSources } from './Evidence'
 import { Correct, Difference, Simulate, type Edit } from './Actions'
 import { Checklist, DiscrepancyCard } from './Checks'
 import Draft from './Draft'
-import CounterOfferCard, { type Preset } from './CounterOffer'
+import CounterOfferCard, { type Preset, settled } from './CounterOffer'
+import Why, { tally as countRules } from './Why'
 import { DecisionRecord, title } from './DecisionPanel'
 import {
   type Discrepancy,
-  counts,
   discrepanciesFor,
   flaggedSources,
   integrityRule,
   isProvisional,
+  openCount,
   openItems,
   pendingScans,
   rowFlags,
@@ -117,7 +118,7 @@ function RuleLine({
   )
 }
 
-const tabs = ['Overview', 'Policy', 'Transactions', 'History', 'Draft'] as const
+const tabs = ['Overview', 'Policy', 'Transactions', 'History', 'Decision'] as const
 type Tab = (typeof tabs)[number]
 
 export default function Workspace({ item, update }: { item: Case; update: (item: Case) => void }) {
@@ -138,7 +139,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
   const discrepancies = useMemo(() => discrepanciesFor(item, version, items), [item, version, items])
   const { terms } = item
   const { result } = version
-  const tally = counts(result.rules)
+  const tally = countRules(result.rules)
   const exceptions = result.rules.filter((r) => r.status !== 'pass')
   const provisional = Object.values(result.facts).some((f) => isProvisional(f, flagged))
   const [selection, select] = useState<EvidenceSelection | null>(null)
@@ -196,8 +197,8 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
               <SlidersHorizontal size={16} />
               Simulate
             </button>
-            <button className="primary" onClick={() => setTab('Draft')}>
-              Decision note
+            <button className="primary" onClick={() => setTab('Decision')}>
+              Decide
             </button>
           </div>
         </div>
@@ -226,7 +227,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
             <button
               className="check-count"
               onClick={() => setTab('Policy')}
-              aria-label={`Policy checks: ${tally.pass} passed, ${tally.fail} failed, ${tally.unknown} need evidence`}
+              aria-label={`Policy checks: ${tally.pass} passed, ${tally.fail} failed, ${tally.resolve} to resolve`}
             >
               <span className="pass">
                 <strong>{tally.pass}</strong> passed
@@ -234,8 +235,8 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
               <span className={tally.fail ? 'fail' : ''}>
                 <strong>{tally.fail}</strong> failed
               </span>
-              <span className={tally.unknown ? 'unknown' : ''}>
-                <strong>{tally.unknown}</strong> need evidence
+              <span className={tally.resolve ? 'unknown' : ''}>
+                <strong>{tally.resolve}</strong> to resolve
               </span>
             </button>
           </div>
@@ -249,23 +250,16 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                     Review scanned amounts ({pending.size})
                   </button>
                 )}
-                <Checklist items={items} focus={focus} correct={correct} exceptions={!!exceptions.length} />
-                {!!exceptions.length && (
-                  <section className="attention">
-                    <h3>Policy exceptions</h3>
-                    {exceptions.map((rule) => (
-                      <button
-                        key={rule.id}
-                        onClick={() => {
-                          setTab('Policy')
-                          if (rule.sources.length) focus(rule.id + ' · ' + rule.title, rule.sources)
-                        }}
-                      >
-                        {rule.id} · {rule.title} — {readable(rule.observed)}
-                      </button>
-                    ))}
-                  </section>
-                )}
+                <Checklist items={items} focus={focus} correct={correct} draft={result.decision} />
+                <Why
+                  result={result}
+                  open={openCount(result)}
+                  load={setSimulate}
+                  rule={(rule) => {
+                    setTab('Policy')
+                    if (rule.sources.length) focus(rule.title + ' · ' + rule.id, rule.sources)
+                  }}
+                />
                 <div className="section-heading">
                   <h3>Financial assessment</h3>
                   <small>
@@ -446,12 +440,12 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                   )
                 })
                 .reverse()}
-            {tab === 'Draft' && (
+            {tab === 'Decision' && (
               <Draft item={item} version={version} spans={spans} saved={update}>
-                <Checklist items={items} focus={focus} correct={correct} compact exceptions={!!exceptions.length} />
+                <Checklist items={items} focus={focus} correct={correct} compact draft={result.decision} />
                 <CounterOfferCard
                   offer={result.counter_offer}
-                  passes={result.rules.some((r) => r.id === 'POL-002' && r.status === 'pass')}
+                  passes={settled(result)}
                   load={setSimulate}
                   focus={focus}
                 />

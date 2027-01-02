@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Gavel, ShieldAlert } from 'lucide-react'
 import { type Case, type Officer, type OfficerDecision, latest, plural, post, prettyTime } from './api'
 import { Alert } from './shared'
+import { openCount } from './review'
 
 const CHOICES: OfficerDecision[] = ['approve', 'refer', 'reject']
 export const title = (d: string) => d[0].toUpperCase() + d.slice(1)
@@ -57,7 +58,7 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
 export default function DecisionPanel({ item, saved }: { item: Case; saved: (c: Case) => void }) {
   const version = latest(item)
   const draft = version.result.decision.toLowerCase() as OfficerDecision
-  const open = version.result.issues.length
+  const open = openCount(version.result)
   const current = item.decisions?.find((d) => d.revision === version.number)
   const previous = item.decisions?.at(-1)
   const [choice, setChoice] = useState<OfficerDecision>()

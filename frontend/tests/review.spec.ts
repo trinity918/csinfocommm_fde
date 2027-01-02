@@ -100,7 +100,7 @@ test("synthetic PDFs to source evidence, simulation, officer correction, replay 
   await expect(page.locator(".verdict .decision")).toHaveText("Approve");
   await expect(page.locator(".history")).toHaveCount(3);
   await fits(page);
-  await page.getByRole("button", { name: "Decision note" }).click();
+  await page.getByRole("button", { name: "Decide", exact: true }).click();
   await expect(page.locator(".draft")).toContainText("Approve");
   const download = page.waitForEvent("download");
   await page.getByText("Download text").click();

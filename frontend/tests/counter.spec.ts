@@ -31,7 +31,7 @@ test('FOIR counter-offer loads into Simulate and meets the cap', async ({ page }
   expect(Number(await dialog.getByLabel('Principal (₹)').inputValue())).toBe(Number(shown))
   // The POL-002 line must end as a pass under the loaded terms.
   await expect(dialog.locator('.changes > div', { hasText: 'POL-002' })).toContainText(/→ .*\(pass\)/)
-  await expect(dialog.locator('.counter-quiet')).toContainText('No restructure needed')
+  await expect(dialog.locator('.counter-quiet')).toContainText('FOIR is within the 50% cap at these terms. No restructure needed.')
   await dialog.getByRole('button', { name: 'Close' }).click()
   // Simulation never changes the saved case.
   await expect(page.locator('.verdict .decision')).toHaveText('Reject')

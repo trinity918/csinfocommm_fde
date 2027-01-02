@@ -1,7 +1,7 @@
 // Display-side review state derived from the saved assessment. Nothing here
 // changes a decision: the backend engine owns every policy outcome. These
 // helpers only explain the engine's findings next to the evidence.
-import type { Case, Doc, Fact, IssueDetail, Rule, Span, Version } from './api'
+import { type Assessment, type Case, type Doc, type Fact, type IssueDetail, type Rule, type Span, type Version, prettyMonth } from './api'
 
 type DocRecord = Doc['records'][number]
 export type Discrepancy = {
@@ -15,11 +15,15 @@ export type Discrepancy = {
 export type OpenItem = {
   key: string
   text: string
-  kind: 'scan' | 'balance' | 'classification' | 'other'
+  kind: 'scan' | 'balance' | 'classification' | 'missing' | 'other'
   // Short category shown beside the item, e.g. "Name" or "Coverage".
   tag: string
   sources: string[]
   discrepancy?: Discrepancy
+  // Extra guidance shown under the item text.
+  detail?: string
+  // Documents this item stands for (missing items group several months).
+  count?: number
 }
 const TAGS: Record<IssueDetail['kind'], string> = {
   injection: 'Text',
@@ -189,10 +193,61 @@ const issueDetails = (version: Version) => {
   return details && details.length === version.result.issues.length ? details : undefined
 }
 
+// "Jul, Aug and Sep 2026"; the year is repeated only when the months span years.
+export function monthList(months: string[]) {
+  const sorted = [...months].sort()
+  const oneYear = new Set(sorted.map((m) => m.slice(0, 4))).size === 1
+  const names = sorted.map((m) => (oneYear ? prettyMonth(m).slice(0, 3) : prettyMonth(m)))
+  const joined = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0]
+  return joined + (oneYear ? ' ' + sorted[0].slice(0, 4) : '')
+}
+
+const MISSING = {
+  statement: {
+    title: 'Bank statements',
+    effect: 'Balance, EMI, returned-payment and salary-credit checks cannot be assessed without them.',
+  },
+  slip: {
+    title: 'Salary slips',
+    effect: 'Income, FOIR and salary checks cannot be assessed without them.',
+  },
+} as const
+
+// One sentence per document type, e.g. "Salary slips missing for Jul, Aug and Sep 2026."
+export function missingSummaries(result: Assessment) {
+  const missing = result.missing_documents ?? []
+  return (['slip', 'statement'] as const).flatMap((kind) => {
+    const months = missing.filter((m) => m.kind === kind).map((m) => m.month)
+    if (!months.length) return []
+    return [
+      {
+        kind,
+        count: months.length,
+        text: MISSING[kind].title + ' missing for ' + monthList(months) + '.',
+        action:
+          'Request them from the applicant, then upload the complete set as a new application. ' +
+          MISSING[kind].effect,
+      },
+    ]
+  })
+}
+
+export const openCount = (result: Assessment) =>
+  result.issues.length + (result.missing_documents?.length ?? 0)
+
 // Map each engine issue to the evidence it concerns so the officer can act on it.
 export function openItems(item: Case, version: Version, pending: Set<string>): OpenItem[] {
   const details = issueDetails(version)
-  const items = details ? detailItems(details, pending) : legacyItems(item, version, pending)
+  const items: OpenItem[] = missingSummaries(version.result).map((m) => ({
+    key: 'missing:' + m.kind,
+    text: m.text,
+    detail: m.action,
+    kind: 'missing',
+    tag: 'Missing',
+    sources: [],
+    count: m.count,
+  }))
+  items.push(...(details ? detailItems(details, pending) : legacyItems(item, version, pending)))
   // Scans that no engine message mentions still need an officer check.
   const covered = new Set(items.flatMap((i) => (i.kind === 'scan' ? i.sources : [])))
   for (const source of pending)

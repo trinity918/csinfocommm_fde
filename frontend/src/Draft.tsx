@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Printer } from 'lucide-react'
 import DecisionPanel, { title } from './DecisionPanel'
 import './decision.css'
+import { missingSummaries } from './review'
 import { type Case, type Span, type Version, fieldName, money, prettyDate, prettyTime, readable, valueOf } from './api'
 
 const line = (span: Span) => span.id.split(':').at(-1)?.replace(/^l/, '') ?? '?'
@@ -61,6 +62,7 @@ export default function Draft({
     '% p.a. · Applied ' +
     prettyDate(item.terms.application_date)
   const facts = Object.entries(result.facts)
+  const missing = missingSummaries(result)
   const data = [
     decided
       ? 'CreditLens · Decision note · officer decision recorded'
@@ -82,7 +84,9 @@ export default function Draft({
     ),
     '',
     'OPEN ITEMS',
-    ...(result.issues.length ? result.issues.map((i) => '- ' + readable(i)) : ['None']),
+    ...missing.map((m) => '- ' + m.text + ' ' + m.action),
+    ...result.issues.map((i) => '- ' + readable(i)),
+    ...(missing.length || result.issues.length ? [] : ['None']),
     '',
     'OFFICER SIGN-OFF',
     'Officer name: ______________________',
@@ -133,8 +137,13 @@ export default function Draft({
       </dl>
       <div className="screen-only">{children}</div>
       <p>{readable(result.note)}</p>
-      {result.issues.length > 0 && (
+      {result.issues.length + missing.length > 0 && (
         <ul>
+          {missing.map((m) => (
+            <li key={m.kind}>
+              <strong>{m.text}</strong> {m.action}
+            </li>
+          ))}
           {result.issues.map((issue, i) => (
             <li key={i}>{readable(issue)}</li>
           ))}

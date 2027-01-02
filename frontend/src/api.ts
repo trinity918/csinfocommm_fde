@@ -63,7 +63,10 @@ export type Assessment = {
   counter_offer?: CounterOffer
   // One structured finding per entry in `issues` (absent on older stored cases).
   issues_detail?: IssueDetail[]
+  // Required documents that were not supplied (absent on older stored cases).
+  missing_documents?: MissingDocument[]
 }
+export type MissingDocument = { kind: 'statement' | 'slip'; month: string }
 export type IssueDetail = {
   message: string
   kind: 'injection' | 'scan' | 'balance' | 'classification' | 'name' | 'coverage' | 'period' | 'arithmetic' | 'other'
@@ -136,8 +139,9 @@ export type Case = DecisionState & {
 export type CasePreview = Pick<Case, 'id' | 'name' | 'created_at' | 'terms'> &
   DecisionState & {
   decision: Assessment['decision']
-  // Optional until the backend queue projection provides it.
+  // Optional until the backend queue projection provides it. Includes missing documents.
   open_items?: number
+  missing_documents?: number
 }
 export type Health = { status: string; providers: string[]; version?: string }
 

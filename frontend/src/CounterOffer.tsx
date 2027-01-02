@@ -1,7 +1,11 @@
 import { FileSearch, SlidersHorizontal, TriangleAlert } from 'lucide-react'
-import { type CounterOffer, type CounterOption, money, plural } from './api'
+import { type Assessment, type CounterOffer, type CounterOption, money, plural } from './api'
 
 export type Preset = { principal: number; months: number; label: string }
+
+// FOIR passes on evidence with no open integrity items.
+export const settled = (result: Assessment) =>
+  ['POL-002', 'POL-008'].every((id) => result.rules.some((r) => r.id === id && r.status === 'pass'))
 
 function Option({
   heading,
@@ -42,7 +46,8 @@ export default function CounterOfferCard({
   focus,
 }: {
   offer?: CounterOffer
-  // True only when POL-002 actually passes. An unknown FOIR is not "within the cap".
+  // True only when POL-002 and POL-008 both pass. An unknown FOIR is not "within
+  // the cap", and a FOIR read from evidence with open items is not yet settled.
   passes: boolean
   load?: (preset: Preset) => void
   focus?: (title: string, ids: string[]) => void
@@ -51,7 +56,7 @@ export default function CounterOfferCard({
   if (!offer.needed)
     return passes && (
       <p className="counter-quiet">
-        Requested terms meet the FOIR cap of {offer.cap_pct}%. No restructure needed.
+        FOIR is within the {offer.cap_pct}% cap at these terms. No restructure needed.
       </p>
     )
   return (

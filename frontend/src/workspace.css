@@ -123,6 +123,78 @@
   color: var(--amber);
   padding-top: 2px;
 }
+.checklist.empty {
+  color: var(--muted);
+  background: var(--light);
+}
+.why {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--amber);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 17px;
+  font-size: 13px;
+}
+.why.Reject {
+  border-left-color: var(--alert);
+}
+.why.approve {
+  border-left-color: var(--action);
+}
+.why ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.why li {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.why li .link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.why em {
+  font-style: normal;
+  color: var(--alert);
+  font-weight: 600;
+}
+.why small {
+  color: var(--muted);
+}
+.why-reason {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.why-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.why-offer .link {
+  font-size: 12px;
+  min-height: 30px;
+}
+.checklist li.missing {
+  background: var(--warm);
+  margin: 0 -14px;
+  padding-inline: 14px;
+}
+.checklist li.missing .kind {
+  color: var(--alert);
+}
+.checklist li .tiny {
+  margin-top: 2px;
+}
 .item-actions {
   flex-wrap: wrap;
   gap: 0 16px;

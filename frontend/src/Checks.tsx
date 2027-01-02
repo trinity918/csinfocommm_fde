@@ -40,18 +40,20 @@ type Props = {
   focus: (title: string, ids: string[]) => void
   correct: (id: string) => void
   compact?: boolean
-  // True when any policy rule failed or could not be assessed.
-  exceptions?: boolean
+  // The system draft. Green is reserved for Approve with nothing open.
+  draft: 'Approve' | 'Refer' | 'Reject'
 }
-export function Checklist({ items, focus, correct, compact = false, exceptions = false }: Props) {
+export function Checklist({ items, focus, correct, compact = false, draft }: Props) {
   if (!items.length)
-    return (
+    return draft === 'Approve' ? (
       <section className="checklist done" aria-label="Before you decide">
         <CircleCheck size={16} />
+        <span>No open items. The officer still makes the final decision.</span>
+      </section>
+    ) : (
+      <section className="checklist empty" aria-label="Before you decide">
         <span>
-          {exceptions
-            ? 'No evidence items to verify. Review the policy exceptions below.'
-            : 'No open items. The officer still makes the final decision.'}
+          No documents to check. The draft is <strong>{draft}</strong> because of the policy result below.
         </span>
       </section>
     )
@@ -59,14 +61,15 @@ export function Checklist({ items, focus, correct, compact = false, exceptions =
     <section className="checklist" aria-labelledby="checklist-title">
       <div className="spread">
         <h3 id="checklist-title">Before you decide</h3>
-        <small>{plural(items.length, 'open item')}</small>
+        <small>{plural(items.reduce((n, i) => n + (i.count ?? 1), 0), 'open item')}</small>
       </div>
       <ol>
         {items.map((item) => (
-          <li key={item.key}>
+          <li key={item.key} className={item.kind === 'missing' ? 'missing' : undefined}>
             <span className="kind">{item.tag}</span>
             <div>
-              <p>{readable(item.text)}</p>
+              <p>{item.kind === 'missing' ? <strong>{item.text}</strong> : readable(item.text)}</p>
+              {item.detail && <p className="tiny">{item.detail}</p>}
               {!compact && item.discrepancy && (
                 <DiscrepancyCard d={item.discrepancy} />
               )}

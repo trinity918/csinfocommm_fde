@@ -373,6 +373,15 @@ tbody tr:hover {
   white-space: nowrap;
   font-size: 12px;
 }
+.open-count {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.missing-docs {
+  color: var(--alert);
+  font-weight: 600;
+}
 .go {
   text-align: right;
   white-space: nowrap;

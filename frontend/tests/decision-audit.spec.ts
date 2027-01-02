@@ -15,7 +15,7 @@ async function analyse(page: Page, sample: string, draft: string) {
 }
 
 async function draftTab(page: Page) {
-  await page.getByRole('tab', { name: 'Draft', exact: true }).click()
+  await page.getByRole('tab', { name: 'Decision', exact: true }).click()
   return page.locator('.decision-panel')
 }
 
