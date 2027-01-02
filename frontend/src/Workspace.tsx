@@ -32,7 +32,7 @@ import { Checklist, DiscrepancyCard } from './Checks'
 import Draft from './Draft'
 import CounterOfferCard, { type Preset, settled } from './CounterOffer'
 import Why, { tally as countRules } from './Why'
-import { DecisionRecord, title } from './DecisionPanel'
+import { DecisionRecord, approvedTermsNote, title } from './DecisionPanel'
 import {
   type Discrepancy,
   discrepanciesFor,
@@ -125,6 +125,8 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
   const [tab, changeTab] = useState<Tab>('Overview')
   const [simulate, setSimulate] = useState<Preset | boolean>(false)
   // Terms handed to the decision form; the key remounts it with them.
+  // Terms can only be handed to an undecided revision.
+  const decidedNow = item.decision_status === 'decided'
   const [decisionTerms, setDecisionTerms] = useState<{ terms: LoanTerms; key: number }>()
   const [edit, setEdit] = useState<Edit>()
   const [label, setLabel] = useState('')
@@ -224,7 +226,9 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                 Policy {result.policy_version} · Version {version.number} ·{' '}
                 {item.decision_status === 'decided' && item.final_decision ? (
                   <span className="officer-line decided">
-                    Officer decision: {title(item.final_decision)} by {item.decided_by}
+                    Officer decision: {title(item.final_decision)}
+                    {approvedTermsNote(item.terms, item) && ' at ' + approvedTermsNote(item.terms, item)} by{' '}
+                    {item.decided_by}
                   </span>
                 ) : item.decision_status === 'superseded' ? (
                   <span className="officer-line superseded">Earlier decision superseded · decide again</span>
@@ -338,7 +342,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                         offer={result.counter_offer}
                         passes={false}
                         load={setSimulate}
-                        use={takeOffer}
+                        use={decidedNow ? undefined : takeOffer}
                         focus={focus}
                       />
                     )}
@@ -461,7 +465,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
                   offer={result.counter_offer}
                   passes={settled(result)}
                   load={setSimulate}
-                  use={takeOffer}
+                  use={decidedNow ? undefined : takeOffer}
                   focus={focus}
                 />
               </Draft>
@@ -481,7 +485,7 @@ export default function Workspace({ item, update }: { item: Case; update: (item:
           item={item}
           preset={typeof simulate === 'object' ? simulate : undefined}
           close={() => setSimulate(false)}
-          use={takeTerms}
+          use={decidedNow ? undefined : takeTerms}
         />
       )}
       {edit && <Correct item={item} edit={edit} close={() => setEdit(undefined)} saved={saved} />}

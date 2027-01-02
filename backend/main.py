@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import sqlalchemy as sa
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -71,6 +72,8 @@ decisions = sa.Table(
     sa.Column("approved_months", sa.Integer),
     sa.Column("approved_emi", sa.Float),
     sa.Column("approved_foir", sa.Float),
+    # The engine's POL-002 observed text at those terms, e.g. "> 50.00%".
+    sa.Column("approved_foir_display", sa.String),
     sa.Column("approved_decision", sa.String),
     # A policy deviation: a Reject-effect rule still fails at the approved terms.
     sa.Column("deviation", sa.Boolean),
@@ -168,7 +171,30 @@ FIELD_RULES = {
     "principal": "Loan amount must be more than 0 and at most 10,000,000,000.",
     "annual_rate": "Annual interest rate must be between 0 and 100%.",
     "months": "Tenure must be a whole number of months from 1 to 600.",
+    "approved_principal": "Approved principal must be more than 0 and at most 10,000,000,000.",
+    "approved_rate": "Approved interest rate must be between 0 and 100%.",
+    "approved_months": "Approved tenure must be a whole number of months from 1 to 600.",
+    "rationale": "Give a rationale of 3 to 2,000 characters.",
+    "officer": "Enter the officer name (2 to 100 characters).",
+    "reason": "Give a review reason of 3 to 500 characters.",
+    "policy_version": "Policy version must be 1.0 or 2.0.",
 }
+
+
+def validation_message(errors) -> str:
+    """Field-named sentences instead of pydantic's error list."""
+    messages = []
+    for error in errors:
+        loc = [str(part) for part in error.get("loc", ()) if part != "body"]
+        if loc and loc[-1] in FIELD_RULES:
+            text = FIELD_RULES[loc[-1]]
+        elif loc:
+            text = f"{loc[-1].replace('_', ' ').capitalize()} is invalid."
+        else:
+            text = str(error.get("msg", "")).removeprefix("Value error, ")
+        if text and text not in messages:
+            messages.append(text)
+    return " ".join(messages) or "The request was not accepted. Check the values."
 
 
 def terms_error(exc: ValidationError) -> str:
@@ -323,12 +349,6 @@ def sanction(case, latest, decision):
         r for r in result["rules"] if r["effect"] == "Reject" and r["status"] == "fail"
     ]
     outcome = result["decision"].casefold()
-    if outcome != "approve" and not meaningful(decision.rationale, 20):
-        raise HTTPException(
-            422,
-            f"The policy draft at the approved terms is {result['decision']}. Explain "
-            "in at least 20 characters and three words why you approve.",
-        )
     if failed and not decision.deviation_acknowledged:
         names = "; ".join(
             f"{r['id']} {r['title']} ({r['observed']}, required {r['threshold']})"
@@ -345,6 +365,9 @@ def sanction(case, latest, decision):
         approved_months=approved["months"],
         approved_emi=result["facts"]["proposed_emi"]["value"],
         approved_foir=result["facts"]["foir"]["value"],
+        approved_foir_display=next(
+            r["observed"] for r in result["rules"] if r["id"] == "POL-002"
+        ),
         approved_decision=outcome,
         deviation=bool(failed),
         deviation_rules=[r["id"] for r in failed],
@@ -377,6 +400,12 @@ def create_app(folder=None, router=None, password=None):
     recent = deque()
     analyses = deque()
     analysis_lock = threading.Lock()
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError):
+        return secure(
+            request, JSONResponse({"detail": validation_message(exc.errors())}, 422)
+        )
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception):
@@ -482,6 +511,9 @@ def create_app(folder=None, router=None, password=None):
                 decided_at=None,
                 decided_revision=None,
                 deviation=False,
+                approved_principal=None,
+                approved_rate=None,
+                approved_months=None,
             )
         decided = latest["revision"] == revision
         return dict(
@@ -492,6 +524,10 @@ def create_app(folder=None, router=None, password=None):
             decided_revision=latest["revision"],
             # Only a decision that still applies flags the queue.
             deviation=bool(decided and latest.get("deviation")),
+            # Sanctioned terms of the latest decision (approvals only).
+            approved_principal=latest.get("approved_principal"),
+            approved_rate=latest.get("approved_rate"),
+            approved_months=latest.get("approved_months"),
         )
 
     def with_decisions(case, conn):
@@ -699,12 +735,25 @@ def create_app(folder=None, router=None, password=None):
                 )
         result = latest["result"]
         draft = result["decision"].casefold()
-        override = decision.final_decision != draft
+        sanctioned = dict(
+            approved_principal=None, approved_rate=None, approved_months=None,
+            approved_emi=None, approved_foir=None, approved_foir_display=None,
+            approved_decision=None, deviation=False, deviation_rules=[],
+            deviation_acknowledged=False,
+        )
+        if decision.final_decision == "approve":
+            sanctioned.update(sanction(case, latest, decision))
+        # An override is a final decision that differs from the policy draft at
+        # the decided terms: the approved terms for an approval, otherwise the
+        # requested terms. Approving at compliant revised terms is not one.
+        compared = sanctioned["approved_decision"] or draft
+        override = decision.final_decision != compared
         if override and not meaningful(decision.rationale, 20):
+            at = " at the approved terms" if sanctioned["approved_decision"] else ""
             raise HTTPException(
                 422,
-                f"Explain in at least 20 characters and three words why the draft "
-                f"{result['decision']} becomes {decision.final_decision}.",
+                f"Explain in at least 20 characters and three words why the policy "
+                f"draft{at} ({compared.title()}) becomes {decision.final_decision}.",
             )
         # Missing required documents are open items for approval too.
         issues = result.get("issues", []) + result.get("missing_documents", [])
@@ -722,13 +771,6 @@ def create_app(folder=None, router=None, password=None):
                 )
         elif decision.final_decision != "approve" or not issues:
             integrity = None
-        sanctioned = dict(
-            approved_principal=None, approved_rate=None, approved_months=None,
-            approved_emi=None, approved_foir=None, approved_decision=None,
-            deviation=False, deviation_rules=[], deviation_acknowledged=False,
-        )
-        if decision.final_decision == "approve":
-            sanctioned.update(sanction(case, latest, decision))
         record = dict(
             case_id=cid,
             revision=decision.revision,

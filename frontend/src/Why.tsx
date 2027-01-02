@@ -43,7 +43,11 @@ function needs(rule: Rule, result: Assessment) {
         ? ['the ' + NAMES[kind][missing.length === 1 ? 0 : 1] + ' for ' + monthList(missing)]
         : []),
       ...(unread.length
-        ? ['a readable ' + NAMES[kind][unread.length === 1 ? 0 : 1] + ' for ' + monthList(unread)]
+        ? [
+            (unread.length === 1 ? 'a readable ' + NAMES[kind][0] : 'readable ' + NAMES[kind][1]) +
+              ' for ' +
+              monthList(unread),
+          ]
         : []),
     ]
   })

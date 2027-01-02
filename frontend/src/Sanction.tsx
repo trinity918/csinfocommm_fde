@@ -119,7 +119,8 @@ export function SanctionTerms({
   }, [key, item.id, version.number])
 
   const failing = deviations(state.check)
-  const foir = state.check?.facts.foir
+  // The engine's own FOIR text keeps the strict comparison ("> 50.00%").
+  const foir = state.check?.rules.find((r) => r.id === 'POL-002')?.observed
   return (
     <div className="sanction">
       <fieldset className="sanction-options">
@@ -181,7 +182,7 @@ export function SanctionTerms({
                     ? 'unknown'
                     : money(state.check.facts.proposed_emi.value)) +
                   ' · FOIR ' +
-                  (foir?.value === null || foir === undefined ? 'unknown' : foir.value + '%') +
+                  (foir && foir !== 'Unknown' ? foir : 'unknown') +
                   ' · Policy draft at these terms: ' +
                   state.check.decision}
       </p>

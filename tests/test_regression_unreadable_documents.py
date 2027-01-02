@@ -85,3 +85,43 @@ def test_single_open_item_message_is_grammatical(tmp_path):
                   rationale="Balance difference explained by the bank statement."),
     ).json()["detail"]
     assert "1 open item" in detail and "remains. Resolve it," in detail
+
+
+def _c01_without_september_statement():
+    folder = ROOT / "data" / "samples" / "C01"
+    terms = json.loads((folder / "terms.json").read_text())
+    docs = [extract(p.read_bytes(), p.stem, p.name) for p in sorted(folder.glob("*.pdf"))]
+    statement = next(d for d in docs if d["filename"] == "statement.pdf")
+    statement["records"] = [r for r in statement["records"] if r["month"] != "2026-09"]
+    # A screening warning on a page that did parse.
+    statement["warnings"].append(
+        "statement.pdf, page 1: instruction-like text found and excluded from the model."
+    )
+    return docs, terms
+
+
+def test_extract_always_lists_unread_pages():
+    """QA2-8 (a): an empty list when every page parses."""
+    folder = ROOT / "data" / "samples" / "C01"
+    doc = extract((folder / "statement.pdf").read_bytes(), "d0", "statement.pdf")
+    assert doc["unread"] == []
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_screening_warning_never_hides_a_missing_document(legacy):
+    """QA2-8 (b, c): the absent September statement is still requested."""
+    docs, terms = _c01_without_september_statement()
+    if legacy:
+        for doc in docs:
+            doc.pop("unread", None)
+    result = assess(docs, {}, terms)
+    assert {"kind": "statement", "month": "2026-09"} in result["missing_documents"]
+    assert result["unreadable_documents"] == []
+
+
+def test_legacy_fallback_counts_only_pages_without_a_record():
+    docs, terms = load("H17")
+    for doc in docs:
+        doc.pop("unread")
+    unreadable = assess(docs, {}, terms)["unreadable_documents"]
+    assert [u["page"] for u in unreadable] == [1, 2, 3]

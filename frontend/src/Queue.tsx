@@ -3,6 +3,7 @@ import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, FileText, Plus, Search } f
 import { type CasePreview, type Sample, money, plural, prettyDate } from './api'
 
 import { Decision, Tabs, panelProps } from './shared'
+import { approvedTermsNote } from './DecisionPanel'
 
 type Sort = 'name' | 'amount' | 'tenor' | 'date'
 type QueueProps = { cases: CasePreview[]; samples: Sample[]; start: (sample: Sample | null) => void }
@@ -169,6 +170,7 @@ export default function Queue({ cases, samples, start }: QueueProps) {
                           {item.final_decision && item.decision_status === 'decided' && (
                             <small>
                               {item.final_decision[0].toUpperCase() + item.final_decision.slice(1)}
+                              {approvedTermsNote(item.terms, item) ? ' · ' + approvedTermsNote(item.terms, item) : ''}
                               {item.decided_by ? ' · ' + item.decided_by : ''}
                             </small>
                           )}

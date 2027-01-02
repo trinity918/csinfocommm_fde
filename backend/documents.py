@@ -284,6 +284,8 @@ def extract(content: bytes, doc_id: str, filename: str, *, deadline=None) -> dic
             "spans": [],
             "records": [],
             "warnings": [],
+            # Pages that could not be read, with what they appear to be.
+            "unread": [],
         }
         for page in doc:
             spans = []
@@ -302,8 +304,5 @@ def extract(content: bytes, doc_id: str, filename: str, *, deadline=None) -> dic
                 result["warnings"].append(
                     f"{filename}, page {page.number + 1}: PDF rendering failed."
                 )
-            # Pages that could not be read, with what they appear to be.
-            result.setdefault("unread", []).append(
-                {"page": page.number + 1, **_identify(spans)}
-            )
+            result["unread"].append({"page": page.number + 1, **_identify(spans)})
         return result

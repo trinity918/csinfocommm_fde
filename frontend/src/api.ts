@@ -127,6 +127,8 @@ export type Officer = {
   approved_months?: number | null
   approved_emi?: number | null
   approved_foir?: number | null
+  // The engine's POL-002 observed text at the approved terms, e.g. "> 50.00%".
+  approved_foir_display?: string | null
   approved_decision?: OfficerDecision | null
   deviation?: boolean | null
   deviation_rules?: string[] | null
@@ -142,6 +144,9 @@ export type DecisionState = {
   decided_revision?: number | null
   // The current decision approves although a Reject rule fails at its terms.
   deviation?: boolean
+  approved_principal?: number | null
+  approved_rate?: number | null
+  approved_months?: number | null
 }
 export type Case = DecisionState & {
   id: string
@@ -217,7 +222,9 @@ export const valueOf = (fact: Fact) =>
     ? 'Unknown'
     : fact.unit === 'INR'
       ? money(fact.value)
-      : String(fact.value) + (fact.unit === '%' ? '%' : '')
+      : fact.unit === '%'
+        ? fact.value.toFixed(2) + '%'
+        : String(fact.value)
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pad = (n: number) => String(n).padStart(2, '0')
 // Calendar dates are stored as ISO days. Read them in UTC so the day never shifts.

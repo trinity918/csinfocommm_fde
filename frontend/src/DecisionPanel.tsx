@@ -41,12 +41,43 @@ function remember(name: string) {
   }
 }
 
+// Approved at compliant terms other than the request, whose draft was not Approve.
+export const revisedApproval = (r: Officer) =>
+  r.final_decision === 'approve' && !r.override && r.approved_decision === 'approve' && r.draft_decision !== 'approve'
+
+// "₹1,16,838.62 · 24 mo" when the approved terms differ from the request.
+export function approvedTermsNote(
+  terms: { principal: number; months: number; annual_rate: number },
+  d: { approved_principal?: number | null; approved_months?: number | null; approved_rate?: number | null },
+) {
+  if (d.approved_principal == null || d.approved_months == null) return ''
+  const rate = d.approved_rate ?? terms.annual_rate
+  if (d.approved_principal === terms.principal && d.approved_months === terms.months && rate === terms.annual_rate)
+    return ''
+  return (
+    money(d.approved_principal) +
+    ' · ' +
+    d.approved_months +
+    ' mo' +
+    (rate !== terms.annual_rate ? ' · ' + rate + '%' : '')
+  )
+}
+
 export function DecisionRecord({ record, superseded = false }: { record: Officer; superseded?: boolean }) {
   return (
     <div className={'decision-record' + (superseded ? ' superseded' : '')}>
       <div className="inline">
         <span className={'decision ' + title(record.final_decision)}>Officer: {title(record.final_decision)}</span>
-        {record.override && <span className="badge provisional">Overrides draft {title(record.draft_decision)}</span>}
+        {record.override && (
+          <span className="badge provisional">
+            Overrides draft {title(record.approved_decision ?? record.draft_decision)}
+          </span>
+        )}
+        {revisedApproval(record) && (
+          <span className="badge muted-badge">
+            Approved at revised terms (requested terms drafted {title(record.draft_decision)})
+          </span>
+        )}
         {record.deviation && <span className="badge deviation-badge">Deviation</span>}
         {record.integrity_override_reason && <span className="badge alert-badge">Integrity override</span>}
         {superseded && <span className="badge muted-badge">Superseded by a later revision</span>}
@@ -64,7 +95,8 @@ export function DecisionRecord({ record, superseded = false }: { record: Officer
             annual_rate: record.approved_rate,
           })}
           {record.approved_emi != null && ' · EMI ' + money(record.approved_emi)}
-          {record.approved_foir != null && ' · FOIR ' + record.approved_foir + '%'}
+          {record.approved_foir != null &&
+            ' · FOIR ' + (record.approved_foir_display ?? record.approved_foir.toFixed(2) + '%')}
           {record.approved_decision && ' · policy draft at these terms ' + title(record.approved_decision)}
         </p>
       )}
@@ -129,18 +161,20 @@ export default function DecisionPanel({
       </section>
     )
 
-  const override = !!choice && choice !== draft
-  const needsIntegrity = choice === 'approve' && open > 0
   const approving = choice === 'approve'
+  const needsIntegrity = approving && open > 0
+  // An override differs from the policy draft at the decided terms: the
+  // approved terms for an approval (as the server checks), else the request.
+  const termsDraft = sanctioned.check?.decision.toLowerCase() as OfficerDecision | undefined
+  const compared = approving && termsDraft ? termsDraft : draft
+  const override = !!choice && choice !== compared
+  const revised = approving && termsChoice !== 'requested'
   const deviation = approving && deviations(sanctioned.check).length > 0
-  const againstTerms = approving && !!sanctioned.check && sanctioned.check.decision !== 'Approve'
+  // The server re-checks the terms; submit waits for the same check here.
+  const pending = approving && (!sanctioned.check || sanctioned.checking || !!sanctioned.error)
   const problems = [
     approving && !sanctioned.terms && 'Enter valid approved terms.',
     deviation && !acknowledged && 'Acknowledge the policy deviation, or choose compliant terms.',
-    againstTerms &&
-      !override &&
-      !meaningful(rationale, 20) &&
-      `The policy draft at the approved terms is ${sanctioned.check!.decision}. Explain why you approve in at least 20 characters and three different words.`,
     !choice && 'Choose a decision.',
     officer.trim().length < 2 && 'Enter your name.',
     rationale.trim().length < 3 && 'Give a rationale.',
@@ -155,7 +189,7 @@ export default function DecisionPanel({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setTried(true)
-    if (problems.length || busy || !choice) return
+    if (problems.length || busy || !choice || pending) return
     setBusy(true)
     setError('')
     try {
@@ -231,8 +265,14 @@ export default function DecisionPanel({
           )}
           {override && (
             <p className="note warn" role="status">
-              You are overriding the system draft ({title(draft)} → {title(choice!)}). Explain why in at least 20
-              characters and three different words.
+              You are overriding the policy draft{revised ? ' at these terms' : ''} ({title(compared)} →{' '}
+              {title(choice!)}). Explain why in at least 20 characters and three different words.
+            </p>
+          )}
+          {approving && !override && revised && termsDraft === 'approve' && draft !== 'approve' && (
+            <p className="note" role="status">
+              Approving at {termsChoice === 'other' ? 'revised' : 'counter-offer'} terms. The policy draft at these
+              terms is Approve.
             </p>
           )}
           <label>
@@ -284,9 +324,9 @@ export default function DecisionPanel({
         )}
         {error && <Alert>{error}</Alert>}
         <div className="inline decision-actions">
-          <button className="primary" type="submit" disabled={busy}>
+          <button className="primary" type="submit" disabled={busy || pending}>
             <Gavel size={16} />
-            {busy ? 'Recording…' : 'Record decision'}
+            {busy ? 'Recording…' : pending && !sanctioned.error ? 'Checking terms…' : 'Record decision'}
           </button>
           <small>
             Final for this revision and cannot be edited. The name is recorded as typed under the shared reviewer

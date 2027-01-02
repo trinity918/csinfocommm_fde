@@ -378,6 +378,12 @@ tbody tr:hover {
   flex-direction: column;
   gap: 2px;
 }
+.open-count .badge,
+.officer-status .badge {
+  justify-self: start;
+  align-self: flex-start;
+  width: fit-content;
+}
 .missing-docs {
   color: var(--alert);
   font-weight: 600;

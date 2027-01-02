@@ -25,7 +25,7 @@ function Option({
         {money(option.principal)} over {plural(option.months, 'month')}
       </strong>
       <span>
-        EMI {money(option.emi)} · FOIR {option.foir}%
+        EMI {money(option.emi)} · FOIR {option.foir.toFixed(2)}%
       </span>
       {load && (
         <button

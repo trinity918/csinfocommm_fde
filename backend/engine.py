@@ -576,7 +576,9 @@ def _unread_pages(documents):
     """Pages that failed to parse, with the kind and month they appear to be.
 
     Documents stored before extraction recorded this have only the page
-    warning, so the kind falls back to the file's readable records.
+    warning, so the kind falls back to the file's readable records. That
+    fallback counts a warning only for a page with no record, and never a
+    screening warning, which is raised on pages that did parse.
     """
     pages = []
     for doc in documents:
@@ -584,10 +586,20 @@ def _unread_pages(documents):
         entries = doc.get("unread")
         if entries is None:
             pattern = re.compile(re.escape(name) + r", page (\d+): ")
-            entries = [
-                {"page": int(m[1]), "kind": None, "month": None}
+            parsed = {
+                int(m[1])
+                for record in doc.get("records", [])
+                if (m := re.search(r":p(\d+)$", str(record.get("id", ""))))
+            }
+            failed = {
+                int(m[1])
                 for warning in doc.get("warnings", [])
                 if (m := pattern.match(warning))
+                and not re.search(r"instruction-like", warning, re.I)
+            }
+            entries = [
+                {"page": page, "kind": None, "month": None}
+                for page in sorted(failed - parsed)
             ]
         kinds = {record.get("kind") for record in doc.get("records", [])}
         for entry in entries:

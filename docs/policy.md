@@ -112,3 +112,28 @@ In the worked example under policy 2.0 (45% cap), the largest principal at
 ₹240,000 request is 29 months (EMI ₹8,275.86, FOIR 44.25%). At 28 months the
 EMI of ₹8,571.43 would give 45.24%. Under policy 1.0 no counter-offer is
 needed.
+
+## Officer decisions, approved terms and deviations
+
+The draft is a recommendation. A credit officer records the final decision,
+which is immutable for that assessment version.
+
+- **Approved terms.** An approval records the sanctioned principal, rate and
+  tenure: the requested terms, a counter-offer option or terms the officer
+  enters. The server re-assesses the case at those terms with the same engine
+  call as Simulate, under the case's policy version, and stores the EMI, the
+  FOIR and the policy draft at those terms.
+- **Override.** The final decision differs from the policy draft *at the
+  decided terms*: the approved terms for an approval, the requested terms for
+  Refer or Reject. An override needs a rationale of at least 20 characters
+  and three different words. Approving at compliant counter-offer or revised
+  terms, where the draft at those terms is Approve, is not an override. It
+  needs only the normal rationale, and the record says "Approved at revised
+  terms" with the requested-terms draft.
+- **Policy deviation.** An approval where any Reject-effect rule (POL-001,
+  POL-002, POL-003, POL-009) still fails at the approved terms. The officer
+  must tick an explicit acknowledgement. The record, the queue and the
+  printed note flag it. Deviations are recorded, not independently approved:
+  this version has no second approver.
+- **Open items.** Approving while unresolved issues, unconfirmed scans or
+  missing documents remain also needs a separate reason.

@@ -92,9 +92,50 @@ def test_approving_at_compliant_counter_offer_terms_is_not_a_deviation(client):
     assert record["approved_decision"] == "approve"
     assert record["approved_foir"] <= 50
     assert record["approved_emi"] == offer["emi"]
-    # Still an override of the recorded draft, which was made at the requested terms.
-    assert record["override"] is True and record["draft_decision"] == "reject"
-    assert client.get("/api/cases").json()[0]["deviation"] is False
+    # Not an override: the policy draft at the approved terms is Approve. The
+    # requested-terms draft is kept for the "revised terms" label.
+    assert record["override"] is False and record["draft_decision"] == "reject"
+    listed = client.get("/api/cases").json()[0]
+    assert listed["deviation"] is False
+    assert listed["approved_principal"] == offer["principal"]
+    assert listed["approved_months"] == offer["months"]
+
+
+def test_counter_offer_approval_needs_only_the_normal_rationale(client):
+    case = upload(client, "C02")
+    offer = case["versions"][0]["result"]["counter_offer"]["min_months"]
+    response = decide(
+        client, case, final_decision="approve", rationale="Longer tenure",
+        approved_principal=offer["principal"], approved_months=offer["months"],
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["decisions"][0]["override"] is False
+
+
+def test_foir_display_keeps_the_strict_comparison(client):
+    """QA2-5: one rupee over the ceiling fails POL-002 although FOIR rounds to 50.00%."""
+    case = upload(client, "C02")
+    offer = case["versions"][0]["result"]["counter_offer"]["max_principal"]
+    response = decide(
+        client, case, final_decision="approve", rationale=RATIONALE,
+        approved_principal=offer["principal"] + 1, approved_months=offer["months"],
+        deviation_acknowledged=True,
+    )
+    record = response.json()["decisions"][0]
+    assert record["deviation_rules"] == ["POL-002"]
+    assert record["approved_foir_display"] == "> 50.00%"
+
+
+def test_invalid_terms_get_field_named_messages(client):
+    """QA2-7: readable messages instead of pydantic's error list."""
+    case = upload(client, "C01")
+    response = decide(
+        client, case, final_decision="approve", rationale="Matches draft", approved_months=0
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Approved tenure must be a whole number of months from 1 to 600."
+    )
 
 
 def test_approval_terms_are_validated(client):
@@ -133,6 +174,7 @@ def test_approving_over_a_refer_rule_is_not_a_deviation_but_needs_a_reason(clien
     record = response.json()["decisions"][0]
     assert record["approved_decision"] == "refer"
     assert record["deviation"] is False and record["deviation_rules"] == []
+    assert record["override"] is True
 
 
 def test_refer_and_reject_record_no_terms(client):
