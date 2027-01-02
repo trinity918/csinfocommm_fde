@@ -68,6 +68,20 @@ def test_outage_message_is_for_officers_and_details_are_logged(tmp_path, caplog)
     assert any("groq HTTP 503" in r.getMessage() for r in caplog.records)
 
 
+def test_own_call_limit_is_not_blamed_on_the_provider(tmp_path, monkeypatch):
+    """A refusal by this server's call guard must not say the AI service is down."""
+    from backend.inference import Provider
+
+    router = Router([Provider("gemini", "m", "k")])
+    monkeypatch.setattr(router, "allow", lambda provider: False)
+    client = TestClient(create_app(tmp_path, router, ""))
+    response = send(client, c01_files())
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert detail.startswith("This server has reached its own limit")
+    assert "out of quota" not in detail and "quota guard" not in detail
+
+
 def test_unreadable_files_message_is_plain(tmp_path):
     client = TestClient(create_app(tmp_path, Router([]), ""))
     folder = ROOT / "data" / "samples" / "C01"

@@ -174,6 +174,12 @@ READING_UNAVAILABLE = (
     "administrator to check the service."
 )
 
+READING_LIMITED = (
+    "This server has reached its own limit on automatic readings for now, to stay "
+    "within the free AI quota. Nothing was saved. Wait a minute and try again; if it "
+    "keeps happening, the daily limit is used up and analysis resumes tomorrow."
+)
+
 READING_NOT_SET_UP = (
     "Automatic reading is not set up on this server, so new applications cannot be "
     "analysed. Nothing was saved. Ask your administrator."
@@ -747,7 +753,12 @@ def create_app(folder=None, router=None, password=None):
             # Provider names, quotas and configuration stay in the server log.
             logging.getLogger("creditlens").warning("Inference unavailable: %s", e)
             raise HTTPException(
-                503, READING_UNAVAILABLE if router.providers else READING_NOT_SET_UP
+                503,
+                READING_NOT_SET_UP
+                if not router.providers
+                else READING_LIMITED
+                if getattr(e, "local_limit", False)
+                else READING_UNAVAILABLE,
             ) from e
         except ValueError as e:
             raise HTTPException(422, str(e).splitlines()[0]) from e

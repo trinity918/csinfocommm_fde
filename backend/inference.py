@@ -122,7 +122,15 @@ def screen(documents):
 
 
 class Unavailable(Exception):
-    """A safe error for the application boundary."""
+    """A safe error for the application boundary.
+
+    ``local_limit`` is true when every provider was skipped by this server's own
+    call guard, so no provider was actually asked.
+    """
+
+    def __init__(self, message, local_limit=False):
+        super().__init__(message)
+        self.local_limit = local_limit
 
 
 @dataclass(frozen=True)
@@ -493,5 +501,7 @@ class Router:
                         time.sleep(0.3)
         raise Unavailable(
             "Inference unavailable. "
-            + (", ".join(failures) or "Configure GROQ_API_KEY or GEMINI_API_KEY.")
+            + (", ".join(failures) or "Configure GROQ_API_KEY or GEMINI_API_KEY."),
+            local_limit=bool(failures)
+            and all(f.endswith(" quota guard") for f in failures),
         )
