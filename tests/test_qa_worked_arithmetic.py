@@ -15,7 +15,7 @@ from backend.pipeline import read_files
 ROOT = Path(__file__).resolve().parents[1]
 TRUTH = json.loads((ROOT / "evaluation" / "truth.json").read_text(encoding="utf8"))
 PAISE = Decimal("0.01")
-MONEY = r"−?₹[\d,]+\.\d{2}"
+MONEY = r"−?₹[\d,]+\.\d{2,4}"
 TEXT_SAMPLES = [f"C{n:02}" for n in range(1, 12)]  # C12 needs OCR
 
 
@@ -48,10 +48,11 @@ def sample(request):
 
 
 def test_foir_working_reproduces(sample):
-    terms, result = sample
+    _, result = sample
     fact = result["facts"]["foir"]
     if fact["value"] is None:
-        pytest.skip("FOIR unknown")
+        assert fact.get("working") is None
+        return
     existing, proposed, income = map(rupees, re.findall(MONEY, fact["working"]))
     exact = 100 * (existing + proposed) / income
     assert half_up(exact) == Decimal(str(fact["value"]))
@@ -71,12 +72,18 @@ def test_eligible_principal_working_reproduces(sample):
     terms, result = sample
     fact = result["facts"]["eligible_principal"]
     if fact["value"] is None:
-        pytest.skip("ceiling unknown")
-    income, existing, budget, ceiling = map(rupees, re.findall(MONEY, fact["working"])[:4])
+        assert fact.get("working") is None
+        return
+    figures = re.findall(MONEY, fact["working"])
+    income, existing, budget, again, product, ceiling = map(rupees, figures)
     # The budget is floored to paise before it is multiplied (docs/policy.md).
-    assert budget == max(Decimal(0), income * 50 / 100 - existing).quantize(PAISE, ROUND_DOWN)
-    assert ceiling == Decimal(str(fact["value"]))
-    # A reader multiplying the displayed budget by the displayed factor must
-    # arrive at the displayed ceiling.
-    shown_factor = Decimal(re.search(r"factor ([\d.]+)", fact["working"])[1])
-    assert (budget * shown_factor).quantize(PAISE, ROUND_DOWN) == ceiling
+    assert budget == again == max(Decimal(0), income * 50 / 100 - existing).quantize(
+        PAISE, ROUND_DOWN
+    )
+    # The shown unrounded product is budget × the true annuity factor, cut to the
+    # precision shown; flooring it gives the ceiling, which is the fact value.
+    places = Decimal(1).scaleb(-len(figures[4].split(".")[1]))
+    assert (budget * factor(terms["annual_rate"], terms["months"])).quantize(
+        places, ROUND_DOWN
+    ) == product
+    assert product.quantize(PAISE, ROUND_DOWN) == ceiling == Decimal(str(fact["value"]))
